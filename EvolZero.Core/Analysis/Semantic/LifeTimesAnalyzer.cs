@@ -108,11 +108,11 @@ namespace EvolZero.Core.Analysis.Semantic
         protected override void HandleClass(ClassStatement statement)
         {
             _currentDesc = statement.TypeDesc;
-            _currentClass = new VarMeta(Lifetime.ForThis(), false, true);
+            _currentClass = new VarMeta(Lifetime.ForThis(), false, true, false);
             _currentClass.DebugName = "this";
 
             _currentClassFields = statement.TypeDesc.Variables.Values
-                .Select(x => (x.Name, new VarMeta(Lifetime.ForThis(), false, false, _currentClass)
+                .Select(x => (x.Name, new VarMeta(Lifetime.ForThis(), false, false, false, _currentClass)
                 {
                     DebugName = x.Name
                 }
@@ -148,7 +148,7 @@ namespace EvolZero.Core.Analysis.Semantic
                 {
                     var liftime = DefineArgumentLifetime(argument, fst.Lifetimes);
 
-                    var variable = new VarMeta(liftime, false, true)
+                    var variable = new VarMeta(liftime, false, true, false)
                     {
                         DebugName = argument.Name,
                         Name = argument.Name
@@ -392,7 +392,7 @@ namespace EvolZero.Core.Analysis.Semantic
             return new ValueMeta()
             {
                 Expr = expr,
-                VarData = new VarMeta(Lifetime.ForGlobal(), false, true)
+                VarData = new VarMeta(Lifetime.ForGlobal(), false, true, false)
             };
         }
 
@@ -415,7 +415,7 @@ namespace EvolZero.Core.Analysis.Semantic
             if (arrayGetting.VarData == null)
                 throw new NotImplementedException(); // такой хуйни быть не должно
 
-            var meta = new VarMeta(arrayGetting.VarData.Lifetime, false, arrayGetting.VarData.IsInitialized, arrayGetting.VarData);
+            var meta = new VarMeta(arrayGetting.VarData.Lifetime, false, arrayGetting.VarData.IsInitialized, false, arrayGetting.VarData);
 
             return new ValueMeta()
             {
@@ -445,7 +445,7 @@ namespace EvolZero.Core.Analysis.Semantic
             }
             else
             {
-                meta = new VarMeta(structureGetting.VarData.Lifetime, false, expr.IsInitialized);
+                meta = new VarMeta(structureGetting.VarData.Lifetime, false, expr.IsInitialized, false);
                 meta.DebugName = expr.Field.Name;
             }
 
@@ -507,10 +507,10 @@ namespace EvolZero.Core.Analysis.Semantic
             var transmission = _transmissionsSequence.GetCurrent();
             var lastAssignLifetime = transmission.GetRealLifetime();
 
-            VarMeta? varMeta = null;
+			VarMeta? varMeta = null;
             if (lastAssignLifetime != null)
             {
-                varMeta = new VarMeta(lastAssignLifetime.Value, false, true);
+                varMeta = new VarMeta(lastAssignLifetime.Value, false, true, true);
             }
 
             var result = new ValueMeta()
@@ -584,7 +584,7 @@ namespace EvolZero.Core.Analysis.Semantic
 
         protected override ValueMeta? CreateVar(VariableCreatingExpression expr)
         {
-            var currentVar = new VarMeta(new Lifetime(_currentBlockNum), false, false)
+            var currentVar = new VarMeta(new Lifetime(_currentBlockNum), false, false, false)
             {
                 Name = expr.Name,
                 DebugName = expr.Name
@@ -678,8 +678,10 @@ namespace EvolZero.Core.Analysis.Semantic
 
             target.VarData.IsInitialized = true;
             target.IsStrippedViaExchange = true;
+			target.VarData.IsAnonymous = true;
 
-            return target;
+
+			return target;
         }
 
         protected override ValueMeta? HandleReturnStatement(ReturnStatement statement)
@@ -696,7 +698,13 @@ namespace EvolZero.Core.Analysis.Semantic
                     return null;
                 }
 
-                if (!IsOwning(_currentFunc.ReturnType) && returnedLifetime!.VarData != null
+				if (IsBorrow(_currentFunc.ReturnType) && returnedLifetime!.IsAnonymous && IsOwning(returnedExpr))
+				{
+					AddLifetimeError("LT009", "Анонимные ссылки (например, результат 'new') можно присваивать только во владеющие (refo) ссылки", returnedExpr.Pos);
+					return null;
+				}
+
+				if (!IsOwning(_currentFunc.ReturnType) && returnedLifetime!.VarData != null
                     && !CheckLifetimes(returnedLifetime.VarData.Lifetime, returnLifetime))
                 {
                     // TODO: тут нормальный текст ошибки написать
@@ -719,8 +727,7 @@ namespace EvolZero.Core.Analysis.Semantic
                     return null;
                 }
 
-                if (returnedLifetime.VarData.IsAliaseToSomething
-                    && !CheckByAliaseLifetimes(returnedLifetime.VarData, returnLifetime))
+                if (returnedLifetime.VarData.IsAliaseToSomething && !CheckByAliaseLifetimes(returnedLifetime.VarData, returnLifetime))
                 {
                     AddLifetimeError("LT013", "Возвращаемая ссылка не должна быть алисом на " +
                         "ссылки с недостаточным для инструкции return временем жизни!", returnedLifetime.Expr.Pos);
@@ -760,10 +767,10 @@ namespace EvolZero.Core.Analysis.Semantic
                 var left = new ValueMeta()
                 {
                     //в indexGetting пихаем null потому что в AssignHandler не должен провоцировать анализ дочерних Expression.
-                    //А если каким-то образом произойдет вызов проверки indexGetting, то лучше пусть отхебнет нуллпоинтером, чем непредсказуемое поведение
+                    //А если каким-то образом произойдет вызов проверки indexGetting, то лучше пусть отъебнет нуллпоинтером, чем непредсказуемое поведение
                     Expr = new ArrayCellAccessExpression(exprObjectToInit, null!, expr.ObjectToInit.Pos),
                     IsStrippedViaExchange = true,
-                    VarData = new VarMeta(currentLifetime, false, false, arrayGetting.VarData)
+                    VarData = new VarMeta(currentLifetime, false, false, false, arrayGetting.VarData)
                 };
 
                 AssignHandler(left, right);
@@ -782,7 +789,9 @@ namespace EvolZero.Core.Analysis.Semantic
                 throw new NotImplementedException(); // такой хуйни быть не должно
             }
 
-            if (!value.IsAnonymous)
+
+
+			if (!value.IsAnonymous)
             {
                 if (value.VarData!.IsDestructed || !value.VarData.IsInitialized)
                     return; // ссылка была деинициализированна. Сюда оно может попасть если на предыдущих этапах уже случилась ошибка
@@ -836,7 +845,7 @@ namespace EvolZero.Core.Analysis.Semantic
             if (!NeedCheck(value.Expr))
                 throw new NotImplementedException(); // рассмотреть эти ситуации. Вроде на уровне семантического древа такого быть не может
 
-            if (IsBorrow(argument) && value.IsAnonymous || (value.IsStrippedViaExchange && IsOwning(value.Expr)))
+            if (IsBorrow(argument) && value.IsAnonymous && IsOwning(value.Expr) || (value.IsStrippedViaExchange && IsOwning(value.Expr)))
             {
                 AddLifetimeError("LT009", "Анонимные ссылки (например, результат 'new') можно присваивать только во владеющие (refo) ссылки", value.Expr.Pos);
                 return;
@@ -866,7 +875,7 @@ namespace EvolZero.Core.Analysis.Semantic
 
         private void AssignBorrowRef(ValueMeta target, ValueMeta value)
         {
-            if (value.IsAnonymous || (value.IsStrippedViaExchange && IsOwning(value.Expr)))
+            if ((value.IsAnonymous && IsOwning(value.Expr)))
             {
                 AddLifetimeError("LT009", "Анонимные ссылки (например, результат 'new') можно присваивать только во владеющие (refo) ссылки", value.Expr.Pos);
                 return;

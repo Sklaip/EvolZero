@@ -1,6 +1,6 @@
 ﻿namespace EvolZero.Core.Analysis.Semantic
 {
-	public class VarMeta(Lifetime lifetime, bool isDestructed, bool isInitialized, VarMeta? parent = null)
+	public class VarMeta(Lifetime lifetime, bool isDestructed, bool isInitialized, bool isAnonymous, VarMeta? parent = null)
 	{
 		/// <summary>
 		/// Если это локлаьна переменная то тут будет имя, если поле класса, this или какая-то другая хуйня то null
@@ -10,6 +10,7 @@
 		public Lifetime Lifetime { get; set; } = lifetime;
 		public bool IsDestructed { get; set; } = isDestructed;
 		public bool IsInitialized { get; set; } = isInitialized;
+		public bool IsAnonymous { get; set; } = isAnonymous;
 		public List<VarMeta> Aliases { get; set; } = new();
 		public List<VarMeta> IsAliaseTo { get; set; } = new();
 		public List<VarMeta> LinkedVars { get; set; } = new();
