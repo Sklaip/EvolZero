@@ -215,7 +215,7 @@ namespace EvolZero.Generation
 
 		protected override IValueAccessor AllocateHeapMemory(AllocateHeapMemoryToType expr)
 		{
-			var typeSpec = expr.ResultTypeSpec.RemoveFirtsQualifier();
+			var typeSpec = expr.ResultTypeSpec.MakeNoRef();
 			var type = _refsManager.GetRealTypeRef(typeSpec, _currentConfiguredGenerics) as TypeRef;
 
 			if (type == null) throw new NotImplementedException();

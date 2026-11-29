@@ -26,7 +26,7 @@ namespace EvolZero.Core.MemebersModels
 			Access = access;
 			Lifetimes = lifetimes;
 			_voidType = voidType;
-			ImplicitArgument = new TypeSpec(declaringType, [Qualifier.BorrowReference]);
+			ImplicitArgument = new TypeSpec(declaringType, [Qualifier.Reference]);
 			Name = "ctor";
 		}
 

@@ -86,7 +86,7 @@ namespace EvolZero.Parsing
 				LifetimeDecl[] lifetimes;
 				if (ctor.Lifetimes == null)
 				{
-					lifetimes = arguments.Where(x => x.Declaring.IsOwnerRef).Select(x =>
+					lifetimes = arguments.Where(x => x.Declaring.IsOwner).Select(x =>
 						new LifetimeDecl(
 							new LifetimeDecl.Key(LifetimeDecl.KeyType.Var, x.Name),
 							new LifetimeDecl.Key(LifetimeDecl.KeyType.This, null)

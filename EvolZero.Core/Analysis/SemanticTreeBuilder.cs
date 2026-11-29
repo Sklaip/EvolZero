@@ -131,7 +131,9 @@ namespace EvolZero.Core.Analysis
 			if (functions == null)
 			{
 				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "A function with that name was not found", CurrentPosition);
-				var stubStm = new FunctionStatement(null!, [], CurrentPosition);
+
+				var funcStub = new FuncDesc(new TypeSpec(_membersFinder.FindType("void")), "", [], false, AccessModifier.Public, []);
+				var stubStm = new FunctionStatement(funcStub, [], CurrentPosition);
 				_blocks.Push(new CodeBlock(stubStm, [], [], [], stubStm, currentClass));
 				return;
 			}
@@ -143,7 +145,9 @@ namespace EvolZero.Core.Analysis
 			if (methodDesc == null)
 			{
 				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Function overload with specified arguments could not be found", CurrentPosition);
-				var stubStm = new FunctionStatement(null!, [], CurrentPosition);
+
+				var funcStub = new FuncDesc(new TypeSpec(_membersFinder.FindType("void")), "", [], false, AccessModifier.Public, []);
+				var stubStm = new FunctionStatement(funcStub, [], CurrentPosition);
 				_blocks.Push(new CodeBlock(stubStm, [], [], [], stubStm, currentClass));
 				return;
 			}
@@ -576,7 +580,7 @@ namespace EvolZero.Core.Analysis
 				return new StubForErrorExpression(CurrentPosition);
 			}
 
-			var funcDesc = _typeAnalyzer.FindSuitableFunction(funcs, arguments.Select(x => x.ResultTypeSpec), 
+			var funcDesc = _typeAnalyzer.FindSuitableFunction(funcs, arguments.Select(x => x.ResultTypeSpec),
 				instanceGetting.ResultTypeSpec, out TypeSpec?[] casts);
 
 			if (funcDesc == null)
@@ -632,7 +636,7 @@ namespace EvolZero.Core.Analysis
 					return new StubForErrorExpression(CurrentPosition);
 				}
 
-				Qualifier[] qualifiers = [Qualifier.Reference, .. type.Qualifiers];
+				Qualifier[] qualifiers = [Qualifier.Owner, Qualifier.Reference, .. type.Qualifiers];
 				var resType = new TypeSpec(type.Type, qualifiers, type.ConfiguredGenericParams);
 
 				Expression res = new AllocateHeapMemoryToType(resType, CurrentPosition);
@@ -664,7 +668,7 @@ namespace EvolZero.Core.Analysis
 			}
 			else
 			{
-				var tempVar = CreateTempVar(new TypeSpec(type.Type, [Qualifier.OwnerValue, .. type.Qualifiers], type.ConfiguredGenericParams));
+				var tempVar = CreateTempVar(new TypeSpec(type.Type, [Qualifier.Owner, .. type.Qualifiers], type.ConfiguredGenericParams));
 				return CallValueConstructor(type, tempVar, args);
 			}
 
@@ -700,7 +704,9 @@ namespace EvolZero.Core.Analysis
 				arguments[i] = ImplicitIntExtenssion(arguments[i], cast.Value);
 			}
 
-			var memory = new AllocateHeapMemoryToType(new TypeSpec(typeSpec.Type, [Qualifier.Reference], typeSpec.ConfiguredGenericParams), pos: CurrentPosition);
+			var memoryType = new TypeSpec(typeSpec.Type, [Qualifier.Owner, Qualifier.Reference], typeSpec.ConfiguredGenericParams);
+			var memory = new AllocateHeapMemoryToType(memoryType, pos: CurrentPosition);
+
 			return new CallConstructorExpression(memory, ctorDesc, arguments, true, CurrentPosition);
 		}
 
@@ -1056,7 +1062,7 @@ namespace EvolZero.Core.Analysis
 
 			byte[] strBytes = Encoding.UTF8.GetBytes($"{str.Replace(@"\n", Environment.NewLine)[1..^1]}\0");
 			return new GlobalArrayExpression(strBytes, new TypeSpec(TypeNameToTypeDesc("byte"),
-				[Qualifier.BorrowReference, new ArrayQualifier((ulong)strBytes.LongLength)]), CurrentPosition);
+				[Qualifier.Reference, new ArrayQualifier((ulong)strBytes.LongLength)]), CurrentPosition);
 		}
 
 		public Expression CreateLocalVariable(string name, TypeSpec declaring)
@@ -1071,13 +1077,9 @@ namespace EvolZero.Core.Analysis
 			Expression res = new VariableCreatingExpression(name, declaring, false, CurrentPosition);
 			block.Variables[name] = new(declaring, !declaring.IsRef && declaring.Type.IsBaseType);
 
-			if (declaring.IsOwnerRef)
+			if (declaring.IsRef)
 			{
-				res = new DoNotAutoDereferenceIfPointerExpression(res, res.Pos);
-			}
-			else if (declaring.IsBorrowRef)
-			{
-				res = new DoNotAutoDereferenceIfPointerExpression(res, true, res.Pos);
+				res = new DoNotAutoDereferenceIfPointerExpression(res, !declaring.IsOwner, res.Pos);
 			}
 
 			_refsManager.AddTypeIfGeneric(declaring);
@@ -1126,14 +1128,14 @@ namespace EvolZero.Core.Analysis
 				return false;
 			}
 
-			if (targetType.IsBorrowRef && !referenceExpression.IsBorrow)
+			if ((targetType.IsRef && !targetType.IsOwner) && !referenceExpression.IsBorrow)
 			{
 				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB",
 					"Для заимствованной (ref) ссылки требуется квалификатор 'ref'", expression.Pos);
 				return false;
 			}
 
-			if (targetType.IsOwnerRef && referenceExpression.IsBorrow)
+			if ((targetType.IsRef && targetType.IsOwner) && referenceExpression.IsBorrow)
 			{
 				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB",
 					"Для владеющей (refo) ссылки требуется квалификатор 'refo'", expression.Pos);
@@ -1158,6 +1160,11 @@ namespace EvolZero.Core.Analysis
 
 		public Expression VariableAssing(Expression varExpr, Expression expr)
 		{
+			//if (expr.Pos.Line == 282)
+			//{
+
+			//}
+
 			CheckInitializable(expr);
 			if (CheckStubForError(varExpr, expr)) return new StubForErrorExpression(CurrentPosition);
 
@@ -1256,7 +1263,7 @@ namespace EvolZero.Core.Analysis
 			thisGetting = new PointerDereferenceExpression(thisGetting, CurrentPosition);
 			Expression fieldAccess = new StructureFieldAccessExpression(field.Type, thisGetting, fieldDeclaring, field.IsInit, CurrentPosition);
 
-			if (fieldDeclaring.QualifiersExists && (fieldDeclaring.Qualifiers[0] is (OwnerReferenceQualifier or BorrowReferenceQualifier)))
+			if (fieldDeclaring.IsRef)
 			{
 				fieldAccess = new DoNotAutoDereferenceIfPointerExpression(fieldAccess, fieldAccess.Pos);
 			}
@@ -1264,12 +1271,13 @@ namespace EvolZero.Core.Analysis
 			return VariableAssing(fieldAccess, value);
 		}
 
-		public Expression SetQualifier(Expression expr, Qualifier qualifier)
+		public Expression SetQualifier(Expression expr, Qualifier[] qualifier)
 		{
-			if (qualifier is not (OwnerReferenceQualifier or BorrowReferenceQualifier))
+			if (!((qualifier.Length == 1 && qualifier[0] is ReferenceQualifier)
+				|| (qualifier.Length == 2 && qualifier[0] is OwnQualifier && qualifier[1] is ReferenceQualifier)))
 			{
 				_errorsBag.AddError(COMPILATION_LAYER, "REF005",
-					"Уточняющим кваллификатором может быть только 'refo' или 'ref'.", CurrentPosition);
+					"Уточняющими кваллификатороми могут быть только 'own ref', 'refo' или 'ref'.", CurrentPosition);
 				return new StubForErrorExpression(CurrentPosition);
 			}
 
@@ -1282,7 +1290,7 @@ namespace EvolZero.Core.Analysis
 				return new StubForErrorExpression(CurrentPosition);
 			}
 
-			bool isBorrowRef = qualifier is BorrowReferenceQualifier;
+			bool isBorrowRef = qualifier.Length == 1;
 			return new DoNotAutoDereferenceIfPointerExpression(expr, isBorrowRef, CurrentPosition);
 		}
 
@@ -1421,7 +1429,7 @@ namespace EvolZero.Core.Analysis
 				return false;
 			}
 
-			TypeSpec cellType = arrayType.RemoveFirtsQualifier();
+			TypeSpec cellType = arrayType.MakeNoArray();
 
 			for (int i = 0; i < expr.Expressions.Count; i++)
 			{

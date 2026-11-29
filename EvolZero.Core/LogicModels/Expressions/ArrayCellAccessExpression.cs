@@ -1,9 +1,4 @@
-﻿using EvolZero.Core.MemebersModels;
-using System;
-using System.Collections.Generic;
-using System.Text;
-
-namespace EvolZero.Core.LogicModels.Expressions
+﻿namespace EvolZero.Core.LogicModels.Expressions
 {
 	public class ArrayCellAccessExpression : Expression
 	{
@@ -11,7 +6,7 @@ namespace EvolZero.Core.LogicModels.Expressions
 		public readonly Expression IndexGetting;
 
 		public ArrayCellAccessExpression(Expression arrayGetting, Expression indexGetting, PositionInSources pos) 
-			: base(arrayGetting.ResultTypeSpec.RemoveFirtsQualifier(), pos)
+			: base(arrayGetting.ResultTypeSpec.MakeNoOwn().MakeNoArray(), pos)
 		{
 			ArrayGetting = arrayGetting;
 			IndexGetting = indexGetting;

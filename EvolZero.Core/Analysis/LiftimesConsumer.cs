@@ -95,7 +95,7 @@ namespace EvolZero.Core.Analysis
 
             foreach (var field in typeDesc.Variables.Values)
             {
-                if (field.Declaring.IsOwnerRef && !field.Declaring.Type.IsBaseType)
+                if (field.Declaring.IsRef && field.Declaring.IsOwner && !field.Declaring.Type.IsBaseType)
                 {
                     var thisGetting = new PointerDereferenceExpression(new AppealToThisExpression(typeDesc, pos), pos);
                     Expression fieldAccess = new StructureFieldAccessExpression(field, thisGetting, field.Declaring, true, pos);
@@ -124,14 +124,16 @@ namespace EvolZero.Core.Analysis
 
             if (currentType.IsRef)
             {
-                var innerType = currentType.RemoveFirtsQualifier();
-                if (!innerType.QualifiersExists)
+				// проверяем что это простая ссылка, то есть просто ссылка на тип, то тогда прямо так отпрвляем в деструктор
+                var innerType = currentType.MakeNoRef();
+                if (!innerType.PhysicalQualifiersExists)
                 {
                     var typeDestructor = expr.ResultTypeSpec.Type.Destructors.First();
 					_refsManager.AddFuncIfGeneric(typeDestructor, expr.ResultTypeSpec);
 					return new CallDestructorExpression(expr, typeDestructor, expr.Pos);
                 }
 
+				// если это че-то сложное, вроде массива, то сначала разыменовываем, а потом генерируем код уничтожения
                 return GetDestructionCode(new PointerDereferenceExpression(expr, expr.Pos), false);
             }
 

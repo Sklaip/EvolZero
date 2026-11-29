@@ -1,7 +1,4 @@
 ﻿using EvolZero.Core.MemebersModels;
-using System;
-using System.Collections.Generic;
-using System.Text;
 
 namespace EvolZero.Parsing.Models
 {
@@ -21,30 +18,30 @@ namespace EvolZero.Parsing.Models
 			Kind = kind;
 		}
 
-		public Qualifier ToQualifier()
+		public Qualifier[] ToQualifiers()
 		{
 			switch (Kind)
 			{
-				case "refo": return new OwnerReferenceQualifier();
-				case "array": return new ArrayQualifier(ArraySize);
-				case "ref": return new BorrowReferenceQualifier();
-				case "own": return new OwnQualifier();
+				case "refo": return [new OwnQualifier(), new ReferenceQualifier()];
+				case "array": return [new ArrayQualifier(ArraySize)];
+				case "ref": return [new ReferenceQualifier()];
+				case "own": return [new OwnQualifier()];
 				default: throw new NotImplementedException();
 			}
 		}
 
-		public static Qualifier ToQualifier(QualifierWorkpiece workpiece)
+		public static Qualifier[] ToQualifiers(QualifierWorkpiece workpiece)
 		{
 			switch (workpiece.Kind)
 			{
-				case "refo": return new OwnerReferenceQualifier();
-				case "array": return new ArrayQualifier(workpiece.ArraySize);
-				case "ref": return new BorrowReferenceQualifier();
-				case "own": return new OwnQualifier();
+				case "refo": return [new OwnQualifier(), new ReferenceQualifier()];
+				case "array": return [new ArrayQualifier(workpiece.ArraySize)];
+				case "ref": return [new ReferenceQualifier()];
+				case "own": return [new OwnQualifier()];
 				default: throw new NotImplementedException();
 			}
 		}
 
-		public static Qualifier[] ToQualifiers(IEnumerable<QualifierWorkpiece> str) => str.Select(ToQualifier).ToArray();
+		public static Qualifier[] ToQualifiers(IEnumerable<QualifierWorkpiece> str) => str.SelectMany(ToQualifiers).ToArray();
 	}
 }

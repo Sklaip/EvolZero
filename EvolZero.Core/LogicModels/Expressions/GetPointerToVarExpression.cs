@@ -1,7 +1,4 @@
 ﻿using EvolZero.Core.MemebersModels;
-using System;
-using System.Collections.Generic;
-using System.Text;
 
 namespace EvolZero.Core.LogicModels.Expressions
 {
@@ -10,7 +7,7 @@ namespace EvolZero.Core.LogicModels.Expressions
 		public readonly Expression Variable;
 		public readonly bool IsOwner;
 
-		public GetPointerToVarExpression(Expression variable, bool isOwner, PositionInSources pos) 
+		public GetPointerToVarExpression(Expression variable, bool isOwner, PositionInSources pos)
 			: base(PointerTypeSpec(variable.ResultTypeSpec, isOwner), pos)
 		{
 			Variable = variable;
@@ -19,7 +16,14 @@ namespace EvolZero.Core.LogicModels.Expressions
 
 		private static TypeSpec PointerTypeSpec(TypeSpec typeScec, bool isOwner)
 		{
-			return new TypeSpec(typeScec.Type, [isOwner ? Qualifier.Reference : Qualifier.BorrowReference, .. typeScec.Qualifiers]);
+			typeScec = typeScec.MakeNoOwn();
+
+			if (isOwner)
+			{
+				return new TypeSpec(typeScec.Type, [Qualifier.Owner, Qualifier.Reference, .. typeScec.Qualifiers]);
+			}
+
+			return new TypeSpec(typeScec.Type, [Qualifier.Reference, .. typeScec.Qualifiers]);
 		}
 	}
 }

@@ -19,7 +19,7 @@
 		{
 			Access = access;
 			_voidType = voidType;
-			ImplicitArgument = new TypeSpec(declaringType, [Qualifier.BorrowReference]);
+			ImplicitArgument = new TypeSpec(declaringType, [Qualifier.Reference]);
 			Name = "dtor";
 		}
 

@@ -6,13 +6,13 @@
 		public readonly Qualifier[] Qualifiers;
 		public readonly TypeSpec[] ConfiguredGenericParams;
 
-		public bool QualifiersExists => Qualifiers != null && Qualifiers.Length > 0;
-		public bool IsRef => QualifiersExists && Qualifiers[0] is OwnerReferenceQualifier or BorrowReferenceQualifier;
-		public bool IsBorrowRef => QualifiersExists && Qualifiers[0] is BorrowReferenceQualifier;
-		public bool IsOwnerRef => QualifiersExists && Qualifiers[0] is OwnerReferenceQualifier;
-		public bool IsValueOwner => QualifiersExists && Qualifiers[0] is OwnQualifier;
-		public bool IsArray => QualifiersExists && Qualifiers[0] is ArrayQualifier;
+		public bool QualifiersExists => Qualifiers.Length > 0;
+		public bool PhysicalQualifiersExists => Qualifiers.Any(x => x.IsPhysical);
+		public bool IsRef => QualifiersExists && (FisrtPhysicalQualifier is ReferenceQualifier);
+		public bool IsOwner => QualifiersExists && Qualifiers[0] is OwnQualifier;
+		public bool IsArray => QualifiersExists && (FisrtPhysicalQualifier is ArrayQualifier);
 		public bool ArrayExists => Qualifiers.Any(x => x is ArrayQualifier);
+		public Qualifier? FisrtPhysicalQualifier => Qualifiers.FirstOrDefault(x => x.IsPhysical);
 
 		public TypeSpec()
 		{
@@ -42,30 +42,7 @@
 
 		public bool QualifiersEquals(Qualifier[] qualifiers)
 		{
-			if (qualifiers == null || Qualifiers == null) return false;
-
-
-			Qualifier[] first;
-			Qualifier[] second;
-
-			if (Qualifiers.Length >= qualifiers.Length)
-			{
-				first = Qualifiers;
-				second = qualifiers;
-			}
-			else
-			{
-				first = qualifiers;
-				second = Qualifiers;
-			}
-
-			for (int i = 0; i < first.Length; i++)
-			{
-				Qualifier qualifier = first[i];
-				if (!qualifier.Equals(i < second.Length ? second[i] : null)) return false;
-			}
-
-			return true;
+			return Qualifiers.Where(x => x.IsPhysical).SequenceEqual(qualifiers.Where(x => x.IsPhysical));
 		}
 
 		public bool QualifiersEquals(TypeSpec other)
@@ -120,9 +97,44 @@
 			return hashCode.ToHashCode();
 		}
 
-		public TypeSpec RemoveFirtsQualifier()
+		public TypeSpec MakeNoOwn()
 		{
+			if (!IsOwner) return this;
 			return new TypeSpec(Type, Qualifiers.Skip(1).ToArray(), ConfiguredGenericParams);
+		}
+
+		public TypeSpec MakeNoRef() => RemoveFirstPhysicalQualifier<ReferenceQualifier>();
+
+		public TypeSpec MakeNoArray() => RemoveFirstPhysicalQualifier<ArrayQualifier>();
+
+		private TypeSpec RemoveFirstPhysicalQualifier<TQualifier>() where TQualifier : Qualifier
+		{
+			if (Qualifiers is not { Length: > 0 })
+				return this;
+
+			int targetIndex = -1;
+
+			for (int i = 0; i < Qualifiers.Length; i++)
+			{
+				if (!Qualifiers[i].IsPhysical) continue;
+				if (Qualifiers[i] is not TQualifier) return this;
+
+				targetIndex = i;
+				break;
+			}
+
+			if (targetIndex < 0) return this;
+
+			var result = new Qualifier[Qualifiers.Length - 1];
+			Qualifiers.AsSpan(0, targetIndex).CopyTo(result);
+			Qualifiers.AsSpan(targetIndex + 1).CopyTo(result.AsSpan(targetIndex));
+
+			return new TypeSpec(Type, result, ConfiguredGenericParams);
+		}
+
+		public TypeSpec RemoveNotPhysicalQualifiers()
+		{
+			return new TypeSpec(Type, Qualifiers.Where(x => x.IsPhysical).ToArray(), ConfiguredGenericParams);
 		}
 
 		public string ToString(string separator)

@@ -24,7 +24,7 @@
 			IsInfArgs = isInfArgs;
 			Access = access;
 			Lifetimes = lifetimes;
-			ImplicitArgument = new TypeSpec(declaringType, [Qualifier.BorrowReference]);
+			ImplicitArgument = new TypeSpec(declaringType, [Qualifier.Reference]);
 		}
 	}
 }

@@ -372,8 +372,8 @@ namespace EvolZero.Parsing
 			var value = Visit(context.expression());
 			if (value == null) throw new NotImplementedException();
 
-			Qualifier qualifier = new QualifierWorkpiece(context.qualifier().GetText()).ToQualifier();
-			var res = _semanticAnalyzer.SetQualifier(value, qualifier);
+			Qualifier[] qualifiers = new QualifierWorkpiece(context.qualifier().GetText()).ToQualifiers();
+			var res = _semanticAnalyzer.SetQualifier(value, qualifiers);
 
 			_semanticAnalyzer.CurrentPosition = lastPos;
 			return res;

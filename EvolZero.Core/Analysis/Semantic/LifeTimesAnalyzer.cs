@@ -290,7 +290,7 @@ namespace EvolZero.Core.Analysis.Semantic
         {
             if (value == null) return;
 
-            if (value.IsAnonymous && value.Expr.ResultTypeSpec.IsOwnerRef)
+            if (value.IsAnonymous && value.Expr.ResultTypeSpec.IsRef && value.Expr.ResultTypeSpec.IsOwner)
             {
                 //ToDestructPointer(value);
             }
@@ -1067,24 +1067,12 @@ namespace EvolZero.Core.Analysis.Semantic
 
         private bool IsOwning(Expression expr) => IsOwning(expr.ResultTypeSpec);
 
-        private bool IsOwning(TypeSpec typeSpec)
-        {
-            if (typeSpec.IsOwnerRef) return true;
-			if (typeSpec.IsValueOwner) return true;
-
-            return false;
-        }
+		private bool IsOwning(TypeSpec typeSpec) => typeSpec.IsOwner;
 
 		private bool IsBorrow(Expression expr) => IsBorrow(expr.ResultTypeSpec);
-		private bool IsBorrow(TypeSpec typeSpec)
-        {
-			if (!typeSpec.IsRef)
-				return true; // Если это не ссылка, то относимся к значению так же, как к заимствованной ссылке
+		private bool IsBorrow(TypeSpec typeSpec) => !typeSpec.IsOwner;
 
-			return typeSpec.IsBorrowRef;
-        }
-
-        public void ErrorLT002(PositionInSources pos)
+		public void ErrorLT002(PositionInSources pos)
         {
             AddLifetimeError("LT002", "Время жизни присваиваемой ссылки меньше времени жизни ссылки-получателя", pos);
         }

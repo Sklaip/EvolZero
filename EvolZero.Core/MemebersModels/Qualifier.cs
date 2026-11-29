@@ -1,15 +1,11 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Drawing;
-using System.Text;
-
-namespace EvolZero.Core.MemebersModels
+﻿namespace EvolZero.Core.MemebersModels
 {
 	public abstract class Qualifier
 	{
-		public static readonly Qualifier Reference = new OwnerReferenceQualifier();
-		public static readonly Qualifier BorrowReference = new BorrowReferenceQualifier();
-		public static readonly Qualifier OwnerValue = new OwnQualifier();
+		public static readonly Qualifier Reference = new ReferenceQualifier();
+		public static readonly Qualifier Owner = new OwnQualifier();
+
+		public abstract bool IsPhysical { get; }
 
 		public abstract bool Equals(Qualifier? other);
 
@@ -20,32 +16,18 @@ namespace EvolZero.Core.MemebersModels
 		public abstract ITypeRef GetTypeRef(IPlatformTypesProvider typesProvider, IEnumerable<Qualifier> nextQualifiers, ITypeRef baseType);
 	}
 
-	public sealed class OwnerReferenceQualifier : Qualifier
+	public sealed class ReferenceQualifier : Qualifier
 	{
+		public override bool IsPhysical => true;
+
 		public override ITypeRef GetTypeRef(IPlatformTypesProvider typesProvider, IEnumerable<Qualifier> nextQualifiers, ITypeRef baseType)
 		{
 			return typesProvider.PointerType;
 		}
 
-		public override bool Equals(Qualifier? other) =>
-			other is OwnerReferenceQualifier or BorrowReferenceQualifier;
+		public override bool Equals(Qualifier? other) => other is ReferenceQualifier;
 
-		public override int GetHashCode() => typeof(OwnerReferenceQualifier).GetHashCode();
-
-		public override string ToString() => "refo";
-	}
-
-	public sealed class BorrowReferenceQualifier : Qualifier
-	{
-		public override ITypeRef GetTypeRef(IPlatformTypesProvider typesProvider, IEnumerable<Qualifier> nextQualifiers, ITypeRef baseType)
-		{
-			return typesProvider.PointerType;
-		}
-
-		public override bool Equals(Qualifier? other) =>
-			other is OwnerReferenceQualifier or BorrowReferenceQualifier;
-
-		public override int GetHashCode() => typeof(OwnerReferenceQualifier).GetHashCode();
+		public override int GetHashCode() => typeof(ReferenceQualifier).GetHashCode();
 
 		public override string ToString() => "ref";
 	}
@@ -59,7 +41,9 @@ namespace EvolZero.Core.MemebersModels
             Size = size;
         }
 
-        public override ITypeRef GetTypeRef(IPlatformTypesProvider typesProvider, IEnumerable<Qualifier> nextQualifiers, ITypeRef baseType)
+		public override bool IsPhysical => true;
+
+		public override ITypeRef GetTypeRef(IPlatformTypesProvider typesProvider, IEnumerable<Qualifier> nextQualifiers, ITypeRef baseType)
         {
             var nextQualifer = nextQualifiers.FirstOrDefault();
 
@@ -84,12 +68,21 @@ namespace EvolZero.Core.MemebersModels
 
 	public sealed class OwnQualifier : Qualifier
 	{
+		public override bool IsPhysical => false;
+
 		public override bool Equals(Qualifier? other) => other == null || (other is OwnQualifier);
 
 		public override int GetHashCode() => typeof(OwnQualifier).GetHashCode();
 
 		public override ITypeRef GetTypeRef(IPlatformTypesProvider typesProvider, IEnumerable<Qualifier> nextQualifiers, ITypeRef baseType)
 		{
+			var nextQualifer = nextQualifiers.FirstOrDefault();
+
+			if (nextQualifer != null)
+			{
+				return nextQualifer.GetTypeRef(typesProvider, nextQualifiers.Skip(1), baseType);
+			}
+
 			return baseType;
 		}
 

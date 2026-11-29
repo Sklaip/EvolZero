@@ -134,6 +134,9 @@ namespace EvolZero.Core.Analysis.Semantic
 
 		private bool TryCastArrayRefToTypeRef(TypeSpec to, TypeSpec from)
 		{
+			to = to.RemoveNotPhysicalQualifiers();
+			from = from.RemoveNotPhysicalQualifiers();
+
 			if (!to.QualifiersExists || !from.QualifiersExists) return false;
 			if (!to.Type.IsBaseType || !from.Type.IsBaseType) return false;
 			if (!to.IsRef || !from.IsRef) return false;
@@ -147,7 +150,7 @@ namespace EvolZero.Core.Analysis.Semantic
 				{
 					if (from.Qualifiers.Length - offset == to.Qualifiers.Length)
 					{
-						return to.QualifiersEquals([Qualifier.Reference, .. from.Qualifiers.Skip(offset + 1).ToArray()]);
+						return to.QualifiersEquals([Qualifier.Owner, Qualifier.Reference, .. from.Qualifiers.Skip(offset + 1).ToArray()]);
 					}
 
 					if (qualifier is not ArrayQualifier && offset > 0) return false;
