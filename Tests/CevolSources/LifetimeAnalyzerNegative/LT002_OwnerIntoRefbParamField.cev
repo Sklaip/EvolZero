@@ -26,7 +26,7 @@ class TestObj
 		// ref-параметр (как и this) считается живущим «бесконечно долго», значит
 		// его поля имеют лайфтайм внешнего мира. Локальный владелец s живёт короче.
 		refo Structure s = new Structure(7);
-		refo Structure data = external.Data <- s; // LT002
+		refo Structure data = refo external.Data <- s; // LT002
 	}
 }
 

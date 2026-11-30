@@ -88,7 +88,7 @@ void Test(refo TestObj outsideObj)
 	{
 		printf(ref "num is 1\n");
 		ref obj.BorrowData = structureStub;
-		refo strcRec = obj.Data <- structureOne;
+		strcRec = refo obj.Data <- structureOne;
 		// тут strcRec должен удалиться, structureOne деинциализируется
 		printf(ref "Test function\n");
 		// тут должен удалиться obj, тк в блоке else if мы его передаем в PassOwnerRef (PassOwnerRef его удалит, тк получил владение)

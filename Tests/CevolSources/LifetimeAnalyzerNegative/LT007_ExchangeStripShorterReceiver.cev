@@ -44,7 +44,7 @@ void Test(refo TestObj obj)
 		// '<-' снимает владеющую ссылку с поля obj.Data, но только если получатель
 		// живёт НЕ короче объекта, с поля которого снимается ссылка. obj живёт во
 		// внешнем блоке (0), а локальный stripped рождается во внутреннем (1) => LT007.
-		refo Structure stripped = obj.Data <- structureOuter; // LT007
+		refo Structure stripped = refo obj.Data <- structureOuter; // LT007
 	}
 
 	printf(ref "%d\n", obj.ObjectNum);

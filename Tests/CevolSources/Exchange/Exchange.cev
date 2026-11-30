@@ -27,7 +27,7 @@ int main()
 	refo Conn a = new Conn(10);
 	refo Conn b = new Conn(20);
 	refo Conn c;
-	refo c = a <- b;
+	c = refo a <- b;
 	printf(ref "%d\n", c.Type); // 10 = старое a
 
 	return 0;

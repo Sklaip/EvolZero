@@ -56,7 +56,7 @@ int main()
 	heapItem.Open = 10;
 	own OtherClass other = val OtherClass();
 	refo Item oldPublicItem;
-	refo oldPublicItem = other.PublicItem <- heapItem;
+	oldPublicItem = refo other.PublicItem <- heapItem;
 	printf(ref "%d\n", other.ReadOpen());
 
 	// Public-поле другого экземпляра того же класса.

@@ -30,7 +30,7 @@ refo TestObj Make()
 	refo TestObj obj = new TestObj(1);
 	refo Structure s = new Structure(2);
 	refo Structure rec;
-	refo rec = obj.Data <- s;
+	rec = refo obj.Data <- s;
 
 	return refo obj; // LT012
 }

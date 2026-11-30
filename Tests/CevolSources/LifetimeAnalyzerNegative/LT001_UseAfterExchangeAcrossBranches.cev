@@ -46,7 +46,7 @@ void Test(refo TestObj outsideObj)
 	if (num == 1)
 	{
 		// '<-' перевёл владение structureOne в obj.Data и деинициализировал источник.
-		refo strcRec = obj.Data <- structureOne;
+		strcRec = refo obj.Data <- structureOne;
 		printf(ref "num is 1\n");
 	}
 	else

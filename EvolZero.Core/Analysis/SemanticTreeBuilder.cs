@@ -812,10 +812,24 @@ namespace EvolZero.Core.Analysis
 
 			if (CheckStubForError(target, value)) return new StubForErrorExpression(CurrentPosition);
 
+			var unsafeMode = _blocks.Peek()?.IsUnsafe ?? false;
+			bool bothSourcesAreRef = target.ResultTypeSpec.IsRef && value.ResultTypeSpec.IsRef;
+
+			if (value is not DoNotAutoDereferenceIfPointerExpression)
+			{
+				target = AutoDereferenceIfPointer(target);
+			}
+
+			if (target is not DoNotAutoDereferenceIfPointerExpression)
+			{
+				value = AutoDereferenceIfPointer(value);
+			}
+
 			bool isLValue = target is VariableAccessExpression
 				or StructureFieldAccessExpression
 				or ArrayCellAccessExpression
 				or PointerDereferenceExpression
+				or DoNotAutoDereferenceIfPointerExpression
 				or VariableCreatingExpression;
 
 			if (!isLValue)
@@ -824,13 +838,9 @@ namespace EvolZero.Core.Analysis
 				return new StubForErrorExpression(CurrentPosition);
 			}
 
-			if (!target.ResultTypeSpec.IsRef && value.ResultTypeSpec.IsRef)
+			if (CheckValueReasigmentError(bothSourcesAreRef, unsafeMode, target, value))
 			{
-				value = AutoDereferenceIfPointer(value);
-			}
-			else if (target.ResultTypeSpec.IsRef && !value.ResultTypeSpec.IsRef)
-			{
-				target = new PointerDereferenceExpression(target, CurrentPosition);
+				return new StubForErrorExpression(CurrentPosition);
 			}
 
 			if (!_typeAnalyzer.CheckTypeMatching(target.ResultTypeSpec, value.ResultTypeSpec, out bool needCast))
@@ -844,7 +854,14 @@ namespace EvolZero.Core.Analysis
 				value = ImplicitIntExtenssion(value, target.ResultTypeSpec);
 			}
 
-			return new ExchangeExpression(target, value, target.ResultTypeSpec, CurrentPosition);
+			var result = new ExchangeExpression(target, value, target.ResultTypeSpec, CurrentPosition);
+
+			if ((target is DoNotAutoDereferenceIfPointerExpression) || (value is DoNotAutoDereferenceIfPointerExpression))
+			{
+				return new DoNotAutoDereferenceIfPointerExpression(result, CurrentPosition);
+			}
+
+			return result;
 		}
 
 		public Expression ObjectInitializer(List<Expression> childExpressions)
@@ -1160,11 +1177,6 @@ namespace EvolZero.Core.Analysis
 
 		public Expression VariableAssing(Expression varExpr, Expression expr)
 		{
-			//if (expr.Pos.Line == 282)
-			//{
-
-			//}
-
 			CheckInitializable(expr);
 			if (CheckStubForError(varExpr, expr)) return new StubForErrorExpression(CurrentPosition);
 
@@ -1173,7 +1185,10 @@ namespace EvolZero.Core.Analysis
 			var unsafeMode = _blocks.Peek()?.IsUnsafe ?? false;
 			bool bothSourcesAreRef = varExpr.ResultTypeSpec.IsRef && expr.ResultTypeSpec.IsRef;
 
-			varExpr = AutoDereferenceIfPointer(varExpr);
+			if (expr is not DoNotAutoDereferenceIfPointerExpression)
+			{
+				varExpr = AutoDereferenceIfPointer(varExpr);
+			}
 
 			if (varExpr is not DoNotAutoDereferenceIfPointerExpression)
 			{
@@ -1188,14 +1203,9 @@ namespace EvolZero.Core.Analysis
 				return new StubForErrorExpression(CurrentPosition);
 			}
 
-			if (bothSourcesAreRef && !varExpr.ResultTypeSpec.IsRef && !expr.ResultTypeSpec.IsRef)
+			if (CheckValueReasigmentError(bothSourcesAreRef, unsafeMode, varExpr, expr))
 			{
-				if (!(varExpr.ResultTypeSpec.Type.IsBaseType && expr.ResultTypeSpec.Type.IsBaseType) && !unsafeMode)
-				{
-					// TODO: эта поебота отъбывает если в поле класса присвоить переменную (поле было ref, перменная refo с типом кастомного класса)
-					_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Reassignment of a reference for composite type without qualifier requires an unsafe context", CurrentPosition);
-					return new StubForErrorExpression(CurrentPosition);
-				}
+				return new StubForErrorExpression(CurrentPosition);
 			}
 
 			if (needCast && (expr.ResultTypeSpec.Type is IntegerTypeDesc or FloatTypeDesc))
@@ -1517,6 +1527,21 @@ namespace EvolZero.Core.Analysis
 			block.Variables[name] = new(type, !type.IsRef);
 
 			return tempVar;
+		}
+
+		private bool CheckValueReasigmentError(bool bothSourcesAreRef, bool unsafeMode, Expression left, Expression right)
+		{
+			if (bothSourcesAreRef && !left.ResultTypeSpec.IsRef && !right.ResultTypeSpec.IsRef)
+			{
+				if (!(left.ResultTypeSpec.Type.IsBaseType && right.ResultTypeSpec.Type.IsBaseType) && !unsafeMode)
+				{
+					// TODO: эта поебота отъбывает если в поле класса присвоить переменную (поле было ref, перменная refo с типом кастомного класса)
+					_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Reassignment of a reference for composite type without qualifier requires an unsafe context", CurrentPosition);
+					return true;
+				}
+			}
+
+			return false;
 		}
 
 	}

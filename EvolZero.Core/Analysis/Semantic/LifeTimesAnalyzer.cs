@@ -315,8 +315,6 @@ namespace EvolZero.Core.Analysis.Semantic
 
         protected override ValueMeta CallConstructor(CallConstructorExpression expr)
         {
-            base.CallConstructor(expr);
-
             // обнуляем текущий лайфтайм в который сейчас происходит присвоение
             var transmission = _transmissionsSequence.GetCurrent();
             _transmissionsSequence.AddNull();
@@ -338,8 +336,7 @@ namespace EvolZero.Core.Analysis.Semantic
             {
                 // TODO: и DefineArgumentLifetime, и PassToArgumentHandler под капотом вызывают CheckLinkWithReturn и CheckLinkWithThis. Как-то это оптимизировать, чтобы вызовы не дублировались
                 var lifetimes = expr.Constructor.Lifetimes;
-                var lifetime = transmission.GetRealLifetime();
-                var res = DefinePassedArgumentLifetime(acceptedArguments[i], lifetimes, lifetime, lifetime);
+                var res = DefinePassedArgumentLifetime(acceptedArguments[i], lifetimes, transmission, transmission);
 
                 if (!res.LinkWithReturn && !res.LinkWithThis)
                 {
@@ -504,8 +501,8 @@ namespace EvolZero.Core.Analysis.Semantic
 		{
             int i = 0;
 
-            var transmission = _transmissionsSequence.GetCurrent();
-            var lastAssignLifetime = transmission.GetRealLifetime();
+            var lastAssignTransmission = _transmissionsSequence.GetCurrent();
+            var lastAssignLifetime = lastAssignTransmission.GetRealLifetime();
 
 			VarMeta? varMeta = null;
             if (lastAssignLifetime != null)
@@ -538,7 +535,8 @@ namespace EvolZero.Core.Analysis.Semantic
             for (; i < acceptedArguments.Length; i++)
             {
 				// TODO: и PassToArgumentHandler под капотом тоже вызывает DefinePassedArgumentLifetime, как то это оптимизировать
-                var res = DefinePassedArgumentLifetime(acceptedArguments[i], lifetimes, thisGetting?.VarData?.Lifetime, lastAssignLifetime);
+				var instanceTransmission = new TransmissionMeta(thisGetting?.VarData);
+				var res = DefinePassedArgumentLifetime(acceptedArguments[i], lifetimes, instanceTransmission, lastAssignTransmission);
 
                 if (res.LinkWithThis)
                 {
@@ -565,8 +563,8 @@ namespace EvolZero.Core.Analysis.Semantic
 
                 if (res.LinkWithReturn && !arg.IsAnonymous)
                 {
-                    if (transmission.Value == null) throw new NotImplementedException();
-                    arg.VarData!.SetAliase(transmission.Value);
+                    if (lastAssignTransmission.Value == null) throw new NotImplementedException();
+                    arg.VarData!.SetAliase(lastAssignTransmission.Value);
                 }
 
                 if (res.LinkWithThis && !arg.IsAnonymous)
@@ -605,7 +603,7 @@ namespace EvolZero.Core.Analysis.Semantic
 
         protected override ValueMeta? SimpleBinaryOperationHandle(SimpleBinaryOperationExpression expr)
         {
-            switch (expr.OperationType)
+			switch (expr.OperationType)
             {
                 case BinaryOperation.Assing:
                     {
@@ -652,9 +650,9 @@ namespace EvolZero.Core.Analysis.Semantic
             if (!value.IsAnonymous)
             {
                 if (value.VarData!.IsDestructed || !value.VarData.IsInitialized)
-                    throw new NotImplementedException(); // ссылка была деинициализированна. Вообще сюда оно поподать не должно, оно должно отбрасываться на других проверках
+					return null;
 
-                if (!CheckLifetimes(value.VarData, target.VarData))
+				if (!CheckLifetimes(value.VarData, target.VarData))
                 {
                     ErrorLT002(target.Expr.Pos);
                     return null;
@@ -685,8 +683,8 @@ namespace EvolZero.Core.Analysis.Semantic
         }
 
         protected override ValueMeta? HandleReturnStatement(ReturnStatement statement)
-        {
-            var returnedLifetime = base.HandleReturnStatement(statement);
+		{
+			var returnedLifetime = base.HandleReturnStatement(statement);
 
             var returnLifetime = DefineReturnLifetime(_currentFunc!.Lifetimes);
             var returnedExpr = returnedLifetime?.Expr;
@@ -714,7 +712,7 @@ namespace EvolZero.Core.Analysis.Semantic
 
                 if (IsOwning(_currentFunc.ReturnType) && (returnedExpr is StructureFieldAccessExpression or ArrayCellAccessExpression))
                 {
-                    AddLifetimeError("LT004", "Нельзя снимать владеющую (refo) ссылку с поля класса", returnedExpr.Pos);
+                    AddLifetimeError("LT004", "Нельзя снимать владеющую (refo) ссылку с поля класса внутри return", returnedExpr.Pos);
                     return null;
                 }
             }
@@ -789,8 +787,6 @@ namespace EvolZero.Core.Analysis.Semantic
                 throw new NotImplementedException(); // такой хуйни быть не должно
             }
 
-
-
 			if (!value.IsAnonymous)
             {
                 if (value.VarData!.IsDestructed || !value.VarData.IsInitialized)
@@ -845,8 +841,8 @@ namespace EvolZero.Core.Analysis.Semantic
             if (!NeedCheck(value.Expr))
                 throw new NotImplementedException(); // рассмотреть эти ситуации. Вроде на уровне семантического древа такого быть не может
 
-            if (IsBorrow(argument) && value.IsAnonymous && IsOwning(value.Expr) || (value.IsStrippedViaExchange && IsOwning(value.Expr)))
-            {
+            if (IsBorrow(argument) && value.IsAnonymous && IsOwning(value.Expr)) //|| (value.IsStrippedViaExchange && IsOwning(value.Expr))
+			{
                 AddLifetimeError("LT009", "Анонимные ссылки (например, результат 'new') можно присваивать только во владеющие (refo) ссылки", value.Expr.Pos);
                 return;
             }
@@ -859,12 +855,17 @@ namespace EvolZero.Core.Analysis.Semantic
                 return;
             }
 
-            if (IsOwning(argument))
+			if (value.Expr.Pos.Line == 396)
+			{
+
+			}
+
+			if (IsOwning(argument))
             {
                 if (!CheckOwnerRef(value)) return;
 
-                if (value.IsStrippedViaExchange)
-                    throw new NotImplementedException(); // TODO: реализовать это
+                //if (value.IsStrippedViaExchange)
+                //    throw new NotImplementedException(); // TODO: реализовать это
 
                 if (!value.IsAnonymous)
                     _lifetimesConsumer.GiveAwayOwnership(value.Expr, value.VarData, value.VarData?.Lifetime == new Lifetime(_currentBlockNum));
@@ -1028,16 +1029,16 @@ namespace EvolZero.Core.Analysis.Semantic
         /// <param name="returnValueLifetime">Лайфтайм выражения (перменная, поле класса), куда будет присвоено возвращаемое функцией значение</param>
         /// <returns></returns>
         private ArgHandlerRes DefinePassedArgumentLifetime(Argument arg, LifetimeDecl[] lifetimes,
-            Lifetime? instanceObjecteLifetime, Lifetime? returnValueLifetime)
+			TransmissionMeta instanceObjecteLifetime, TransmissionMeta returnValueLifetime)
         {
             var lifetime = lifetimes.FirstOrDefault(x => (x.LeftKey.KeyType == LifetimeDecl.KeyType.Var && x.LeftKey.VarName == arg.Name));
             if (lifetime == null) return new(new Lifetime(_currentBlockNum + 1), false, false);
 
-            if (instanceObjecteLifetime != null && lifetime.RightKey.KeyType == LifetimeDecl.KeyType.This)
-                return new(instanceObjecteLifetime.Value, true, false);
+            if (!instanceObjecteLifetime.IsNull && lifetime.RightKey.KeyType == LifetimeDecl.KeyType.This)
+                return new(instanceObjecteLifetime.GetRealLifetime()!.Value, true, false);
 
             if (returnValueLifetime != null && lifetime.RightKey.KeyType == LifetimeDecl.KeyType.Return)
-                return new(returnValueLifetime.Value, false, true);
+                return new(returnValueLifetime.GetRealLifetime()!.Value, false, true);
 
             return new(new Lifetime(_currentBlockNum + 1), false, false);
         }
