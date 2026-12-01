@@ -2,6 +2,7 @@
 using EvolZero.Core.LogicModels.Statements;
 using EvolZero.Core.MemebersModels;
 using EvolZero.Core.Tools;
+using System.Reflection;
 
 namespace EvolZero.Core.Analysis.Semantic
 {
@@ -13,6 +14,20 @@ namespace EvolZero.Core.Analysis.Semantic
 		private Dictionary<string, VarMeta> _vars = new();
 		private Stack<CurrentBlock> _currentBlocks = new();
 		private readonly ErrorsBag _errorsBag;
+		private VarMeta? _currentClass;
+		private Dictionary<string, VarMeta>? _currentClassFields;
+		private TypeDesc? _currentDesc;
+		private DestructorStatement? _currentDestructor;
+		private Dictionary<VarMeta, Lifetime> _necessaryOwnershipTransfers = new();
+
+		/// <summary>
+		/// последовательность передач значений (например присвоение в переменную, передача в качестве аргумента функции)
+		/// </summary>
+		private ValueTransmissionsSequence _transmissionsSequence = new();
+
+		private IFunctionalBlockStatement? _currentFunc = null;
+
+		private ILifitemesBypassConsumer _lifetimesConsumer;
 
 		/// <summary>
 		/// Стек анализа конструкций if/else. Позволяет изолировать состояние переменных
@@ -73,20 +88,6 @@ namespace EvolZero.Core.Analysis.Semantic
 
 		private record ArgHandlerRes(TransmissionMeta Transmission, bool LinkWithThis, bool LinkWithReturn);
 
-		private VarMeta? _currentClass;
-		private Dictionary<string, VarMeta>? _currentClassFields;
-		private TypeDesc? _currentDesc;
-		private DestructorStatement? _currentDestructor;
-
-		/// <summary>
-		/// последовательность передач значений (например присвоение в переменную, передача в качестве аргумента функции)
-		/// </summary>
-		private ValueTransmissionsSequence _transmissionsSequence = new();
-
-		private IFunctionalBlockStatement? _currentFunc = null;
-
-		private ILifitemesBypassConsumer _lifetimesConsumer;
-
 		class CurrentBlock(Statement codeBlock)
 		{
 			public Statement CodeBlock { get; } = codeBlock;
@@ -141,20 +142,28 @@ namespace EvolZero.Core.Analysis.Semantic
 			_currentBlocks.Push(new(statement));
 			_currentBlockNum++;
 
+			bool isFuncStm = false;
 			if (statement is IFunctionalBlockStatement fst)
 			{
+				isFuncStm = true;
 				_currentFunc = fst;
+
 				foreach (var argument in fst.Arguments)
 				{
-					var liftime = DefineArgumentLifetime(argument, fst.Lifetimes);
+					(Lifetime lifetime, bool connected) = DefineArgumentLifetime(argument, fst.Lifetimes);
 
-					var variable = new VarMeta(liftime, false, true, false)
+					var variable = new VarMeta(lifetime, false, true, false)
 					{
 						DebugName = argument.Name,
 						Name = argument.Name
 					};
 
 					_vars.Add(argument.Name, variable);
+
+					if (connected && argument.Declaring.IsOwner)
+					{
+						_necessaryOwnershipTransfers[variable] = lifetime;
+					}
 
 					var value = new ValueMeta()
 					{
@@ -175,6 +184,17 @@ namespace EvolZero.Core.Analysis.Semantic
 			else
 			{
 				base.HandleStatemetChilds(statement);
+			}
+
+			if (isFuncStm && _necessaryOwnershipTransfers.Count > 0)
+			{
+				foreach (var argument in _necessaryOwnershipTransfers.Keys)
+				{
+					// TODO: выводить эту ошибку на самом аргументе и писать чеза область (this там, return)
+					AddLifetimeError("LT016", $"Для own-аргумента {argument.Name} установлено требование к передаче в область с определенным временем жизни", statement.Pos);
+				}
+
+				_necessaryOwnershipTransfers.Clear();
 			}
 
 			_currentBlockNum--;
@@ -690,9 +710,14 @@ namespace EvolZero.Core.Analysis.Semantic
 
 		protected override ValueMeta? HandleReturnStatement(ReturnStatement statement)
 		{
-			var returnedLifetime = base.HandleReturnStatement(statement);
+			var returnStatementLifetime = DefineReturnLifetime(_currentFunc!.Lifetimes);
 
-			var returnLifetime = DefineReturnLifetime(_currentFunc!.Lifetimes);
+			_transmissionsSequence.AddLifetime(returnStatementLifetime);
+			var returnedLifetime = base.HandleReturnStatement(statement);
+			_transmissionsSequence.RemoveCurrent();
+
+			// TODO: тут надо попытаться объеденить логику с другой логикой передачи владения, например впихнуть вызов DeinitializeGivenAwayPointerвместо проверок прямо тут
+
 			var returnedExpr = returnedLifetime?.Expr;
 			if (returnedExpr != null && NeedCheck(_currentFunc.ReturnType))
 			{
@@ -709,7 +734,7 @@ namespace EvolZero.Core.Analysis.Semantic
 				}
 
 				if (!IsOwning(_currentFunc.ReturnType) && returnedLifetime!.VarData != null
-					&& !CheckLifetimes(returnedLifetime.VarData.Lifetime, returnLifetime))
+					&& !CheckLifetimes(returnedLifetime.VarData.Lifetime, returnStatementLifetime))
 				{
 					// TODO: тут нормальный текст ошибки написать
 					AddLifetimeError("LT005", "Недопустимое время жизни возвращаемого значения.", returnedExpr.Pos);
@@ -731,12 +756,14 @@ namespace EvolZero.Core.Analysis.Semantic
 					return null;
 				}
 
-				if (returnedLifetime.VarData.IsAliaseToSomething && !CheckByAliaseLifetimes(returnedLifetime.VarData, returnLifetime))
+				if (returnedLifetime.VarData.IsAliaseToSomething && !CheckByAliaseLifetimes(returnedLifetime.VarData, returnStatementLifetime))
 				{
 					AddLifetimeError("LT013", "Возвращаемая ссылка не должна быть алисом на " +
 						"ссылки с недостаточным для инструкции return временем жизни!", returnedLifetime.Expr.Pos);
 					return null;
 				}
+
+				CheckNecessaryOwnershipTransfer(returnStatementLifetime, returnedLifetime.VarData, returnedLifetime.Expr);
 			}
 
 			DestructLifetimes(returnedLifetime?.VarData);
@@ -995,6 +1022,22 @@ namespace EvolZero.Core.Analysis.Semantic
 			}
 
 			if (!pointer.IsStrippedViaExchange) pointer.VarData.IsDestructed = true;
+
+			CheckNecessaryOwnershipTransfer(lifetimeToGiveAway, pointer.VarData, pointer.Expr);
+		}
+
+		private void CheckNecessaryOwnershipTransfer(Lifetime lifetimeToGiveAway, VarMeta variable, Expression expr)
+		{
+			// если эта переменная есть в _necessaryOwnershipTransfers, значит к ней есть требование по отдаче лайфтайма
+			// (например связка аргумента c return (arg1 ~ return)). Проверяем что лайфтайм в которое одтается владение соответствует требованию
+			if (_necessaryOwnershipTransfers.TryGetValue(variable, out var necessaryLifetime))
+			{
+				_necessaryOwnershipTransfers.Remove(variable);
+				if (!CheckLifetimes(lifetimeToGiveAway, necessaryLifetime))
+				{
+					AddLifetimeError("LT015", "Время жизни целевой области меньше требуемого времени жизни значения.", expr.Pos);
+				}
+			}
 		}
 
 		private void DestructLifetimes(VarMeta? excludedVar = null)
@@ -1074,17 +1117,20 @@ namespace EvolZero.Core.Analysis.Semantic
 			return new(new TransmissionMeta(new Lifetime(_currentBlockNum + 1)), linkWithThis, linkWithReturn);
 		}
 
-		private Lifetime DefineArgumentLifetime(Argument argument, LifetimeDecl[] lifetimes)
+		private (Lifetime lifetime, bool connected) DefineArgumentLifetime(Argument argument, LifetimeDecl[] lifetimes)
 		{
 			var baseLifetime = IsBorrow(argument.Declaring) ? Lifetime.ForRefbArgument() : Lifetime.ForArgument();
 			var lifetime = lifetimes.FirstOrDefault(x => x.LeftKey.KeyType == LifetimeDecl.KeyType.Var && x.LeftKey.VarName == argument.Name);
+			bool connected = false;
+
 			if (lifetime != null)
 			{
 				if (lifetime.RightKey.KeyType == LifetimeDecl.KeyType.This) baseLifetime.Connect(Lifetime.ForThis());
 				else if (lifetime.RightKey.KeyType == LifetimeDecl.KeyType.Return) baseLifetime.Connect(Lifetime.ForReturn());
+				connected = true;
 			}
 
-			return baseLifetime;
+			return (baseLifetime, connected);
 		}
 
 		private Lifetime DefineReturnLifetime(LifetimeDecl[] lifetimes)
@@ -1115,7 +1161,7 @@ namespace EvolZero.Core.Analysis.Semantic
 
 		public void ErrorLT002(PositionInSources pos)
 		{
-			AddLifetimeError("LT002", "Время жизни присваиваемой ссылки меньше времени жизни ссылки-получателя", pos);
+			AddLifetimeError("LT002", "Время жизни целевой области больше времени жизни передаваемого значения", pos);
 		}
 	}
 }
