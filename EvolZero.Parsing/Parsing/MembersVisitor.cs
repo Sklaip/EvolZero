@@ -144,7 +144,8 @@ namespace EvolZero.Parsing
 				funcsList[funcName] = functions;
 			}
 
-			List<LifetimeDecl>? lifetimes = ParseLifetimesDecl(context.lifetimesDecl());
+			var lifetimesContext = context.lifetimesDecl();
+			List<LifetimeDecl>? lifetimes = ParseLifetimesDecl(lifetimesContext);
 
 			functions.Add(new FuncSignature(funcName, typeSpec, parameters, [], access, lifetimes));
 

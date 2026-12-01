@@ -1,4 +1,5 @@
-﻿using System.Diagnostics.CodeAnalysis;
+﻿using EvolZero.Core.LogicModels.Expressions;
+using System.Diagnostics.CodeAnalysis;
 
 namespace EvolZero.Core.Analysis.Semantic
 {
@@ -11,7 +12,12 @@ namespace EvolZero.Core.Analysis.Semantic
             AddNull();
         }
 
-        public void AddValue(VarMeta? value)
+		public void AddValue(VarMeta? value, Expression? expr)
+		{
+			_transmissions.Push(new TransmissionMeta(value, expr));
+		}
+
+		public void AddValue(ValueMeta? value)
         {
             _transmissions.Push(new TransmissionMeta(value));
         }

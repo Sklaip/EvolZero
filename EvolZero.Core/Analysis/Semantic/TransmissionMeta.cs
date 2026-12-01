@@ -1,13 +1,25 @@
-﻿namespace EvolZero.Core.Analysis.Semantic
+﻿using EvolZero.Core.LogicModels.Expressions;
+
+namespace EvolZero.Core.Analysis.Semantic
 {
 	public record TransmissionMeta
 	{
-		public VarMeta? Value { get; }
+		public record MetaAndExpr(VarMeta Meta, Expression expr);
+		public MetaAndExpr? Value { get; }
 		public Lifetime? Lifetime { get; }
 
-		public TransmissionMeta(VarMeta? value)
+		public TransmissionMeta(ValueMeta? value)
 		{
-			Value = value;
+			if (value?.VarData == null) return;
+			Value = new MetaAndExpr(value.VarData, value.Expr);
+		}
+
+		public TransmissionMeta(VarMeta? meta, Expression? expr)
+		{
+			if (meta == null) return;
+			if (expr == null) throw new NotImplementedException();
+
+			Value = new(meta, expr);
 		}
 
 		public TransmissionMeta(Lifetime? lifetime)
@@ -19,6 +31,6 @@
 
 		public bool IsNull => Value == null && Lifetime == null;
 
-		public Lifetime? GetRealLifetime() => Value?.Lifetime ?? Lifetime;
+		public Lifetime? GetRealLifetime() => Value?.Meta.Lifetime ?? Lifetime;
 	}
 }
