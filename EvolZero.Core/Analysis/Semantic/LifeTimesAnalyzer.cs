@@ -1120,13 +1120,27 @@ namespace EvolZero.Core.Analysis.Semantic
 		private (Lifetime lifetime, bool connected) DefineArgumentLifetime(Argument argument, LifetimeDecl[] lifetimes)
 		{
 			var baseLifetime = IsBorrow(argument.Declaring) ? Lifetime.ForRefbArgument() : Lifetime.ForArgument();
-			var lifetime = lifetimes.FirstOrDefault(x => x.LeftKey.KeyType == LifetimeDecl.KeyType.Var && x.LeftKey.VarName == argument.Name);
 			bool connected = false;
 
-			if (lifetime != null)
+			var leftLifetime = lifetimes.FirstOrDefault(x => x.LeftKey.KeyType == LifetimeDecl.KeyType.Var && x.LeftKey.VarName == argument.Name);
+			if (leftLifetime != null)
 			{
-				if (lifetime.RightKey.KeyType == LifetimeDecl.KeyType.This) baseLifetime.Connect(Lifetime.ForThis());
-				else if (lifetime.RightKey.KeyType == LifetimeDecl.KeyType.Return) baseLifetime.Connect(Lifetime.ForReturn());
+				if (leftLifetime.RightKey.KeyType == LifetimeDecl.KeyType.This) 
+					baseLifetime.Connect(Lifetime.ForThis(), Lifetime.CompareType.MoreThan);
+				else if (leftLifetime.RightKey.KeyType == LifetimeDecl.KeyType.Return) 
+					baseLifetime.Connect(Lifetime.ForReturn(), Lifetime.CompareType.MoreThan);
+
+				connected = true;
+			}
+
+			var rightLifetime = lifetimes.FirstOrDefault(x => x.RightKey.KeyType == LifetimeDecl.KeyType.Var && x.RightKey.VarName == argument.Name);
+			if (rightLifetime != null)
+			{
+				if (rightLifetime.LeftKey.KeyType == LifetimeDecl.KeyType.This) 
+					baseLifetime.Connect(Lifetime.ForThis(), Lifetime.CompareType.LessThan);
+				else if (rightLifetime.LeftKey.KeyType == LifetimeDecl.KeyType.Return) 
+					baseLifetime.Connect(Lifetime.ForReturn(), Lifetime.CompareType.LessThan);
+
 				connected = true;
 			}
 

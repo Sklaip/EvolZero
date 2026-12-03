@@ -4,6 +4,7 @@
 	{
 		private int _lifetimeNum; // Чем меньше LifetimeNum (номер лайфтайма), тем больше время жизни
 		private int _connectCode;
+		private CompareType _connectCompareType = CompareType.MoreThan;
 		public bool IsUndefined => _lifetimeNum == int.MinValue;
 		public bool IsNegative => _lifetimeNum  < 0;
 
@@ -13,6 +14,12 @@
 		public static Lifetime ForArgument() => new Lifetime(0);
 		public static Lifetime ForRefbArgument() => new Lifetime(-2);
 		public static Lifetime Undefined() => new Lifetime();
+
+		public enum CompareType
+		{
+			MoreThan,
+			LessThan
+		}
 
 		public Lifetime()
 		{
@@ -26,16 +33,19 @@
 			_connectCode = -1;
 		}
 
-		public void Connect(Lifetime forConnect)
+		public void Connect(Lifetime forConnect, CompareType connectType)
 		{
 			_connectCode = forConnect._connectCode;
+			_connectCompareType = connectType;
 		}
 
 		private static bool Connected(Lifetime a, Lifetime b) => a._connectCode != -1 && a._connectCode == b._connectCode;
 
 		public static bool operator <=(Lifetime a, Lifetime b)
 		{
-			if (Connected(a, b)) return true;
+			if (Connected(a, b)) 
+				return a._connectCompareType == CompareType.LessThan || a._lifetimeNum == b._lifetimeNum;
+
 			if (a.IsUndefined || b.IsUndefined) return false;
 			if (a.IsNegative && b.IsNegative) return false;
 
@@ -44,7 +54,9 @@
 
 		public static bool operator >=(Lifetime a, Lifetime b)
 		{
-			if (Connected(a, b)) return true;
+			if (Connected(a, b)) 
+				return a._connectCompareType == CompareType.MoreThan || a._lifetimeNum == b._lifetimeNum; 
+
 			if (a.IsUndefined || b.IsUndefined) return false;
 			if (a.IsNegative && b.IsNegative) return false;
 
