@@ -713,12 +713,12 @@ namespace EvolZero.Core.Analysis.Semantic
 			var returnStatementLifetime = DefineReturnLifetime(_currentFunc!.Lifetimes);
 
 			_transmissionsSequence.AddLifetime(returnStatementLifetime);
-			var returnedLifetime = base.HandleReturnStatement(statement);
+			var returnedValue = base.HandleReturnStatement(statement);
 			_transmissionsSequence.RemoveCurrent();
 
 			// TODO: тут надо попытаться объеденить логику с другой логикой передачи владения, например впихнуть вызов DeinitializeGivenAwayPointerвместо проверок прямо тут
 
-			var returnedExpr = returnedLifetime?.Expr;
+			var returnedExpr = returnedValue?.Expr;
 			if (returnedExpr != null && NeedCheck(_currentFunc.ReturnType))
 			{
 				if (IsOwning(_currentFunc.ReturnType) && !IsOwning(returnedExpr))
@@ -727,46 +727,55 @@ namespace EvolZero.Core.Analysis.Semantic
 					return null;
 				}
 
-				if (IsBorrow(_currentFunc.ReturnType) && returnedLifetime!.IsAnonymous && IsOwning(returnedExpr))
+				if (IsBorrow(_currentFunc.ReturnType) && returnedValue!.IsAnonymous && IsOwning(returnedExpr))
 				{
 					AddLifetimeError("LT009", "Анонимные ссылки (например, результат 'new') можно присваивать только во владеющие (refo) ссылки", returnedExpr.Pos);
 					return null;
 				}
 
-				if (!IsOwning(_currentFunc.ReturnType) && returnedLifetime!.VarData != null
-					&& !CheckLifetimes(returnedLifetime.VarData.Lifetime, returnStatementLifetime))
+				if (!IsOwning(_currentFunc.ReturnType) && returnedValue!.VarData != null
+					&& !CheckLifetimes(returnedValue.VarData.Lifetime, returnStatementLifetime))
 				{
 					// TODO: тут нормальный текст ошибки написать
 					AddLifetimeError("LT005", "Недопустимое время жизни возвращаемого значения.", returnedExpr.Pos);
 					return null;
 				}
 
-				if (IsOwning(_currentFunc.ReturnType) && (returnedExpr is StructureFieldAccessExpression or ArrayCellAccessExpression))
+				if (IsOwning(_currentFunc.ReturnType))
 				{
-					AddLifetimeError("LT004", "Нельзя снимать владеющую (refo) ссылку с поля класса внутри return", returnedExpr.Pos);
-					return null;
-				}
+					if((returnedExpr is StructureFieldAccessExpression or ArrayCellAccessExpression))
+					{
+						AddLifetimeError("LT004", "Нельзя снимать владеющую (refo) ссылку с поля класса внутри return", returnedExpr.Pos);
+						return null;
+					}
+
+					//if (returnedValue.VarData.AliasesExists)
+					//{
+					//	AddLifetimeError("LT010", "Нельзя передавать владение ссылкой, у которой есть алиасы", pointer.Expr.Pos);
+					//	return null;
+					//}
+				}				
 			}
 
-			if (returnedLifetime?.VarData != null)
+			if (returnedValue?.VarData != null)
 			{
-				if (returnedLifetime.VarData.LinkedVarsExists)
+				if (returnedValue.VarData.LinkedVarsExists)
 				{
-					AddLifetimeError("LT012", "Возвращаемая ссылка не должна иметь связанных ссылок!", returnedLifetime.Expr.Pos);
+					AddLifetimeError("LT012", "Возвращаемая ссылка не должна иметь связанных ссылок!", returnedValue.Expr.Pos);
 					return null;
 				}
 
-				if (returnedLifetime.VarData.IsAliaseToSomething && !CheckByAliaseLifetimes(returnedLifetime.VarData, returnStatementLifetime))
+				if (returnedValue.VarData.IsAliaseToSomething && !CheckByAliaseLifetimes(returnedValue.VarData, returnStatementLifetime))
 				{
 					AddLifetimeError("LT013", "Возвращаемая ссылка не должна быть алисом на " +
-						"ссылки с недостаточным для инструкции return временем жизни!", returnedLifetime.Expr.Pos);
+						"ссылки с недостаточным для инструкции return временем жизни!", returnedValue.Expr.Pos);
 					return null;
 				}
 
-				CheckNecessaryOwnershipTransfer(returnStatementLifetime, returnedLifetime.VarData, returnedLifetime.Expr);
+				CheckNecessaryOwnershipTransfer(returnStatementLifetime, returnedValue.VarData, returnedValue.Expr);
 			}
 
-			DestructLifetimes(returnedLifetime?.VarData);
+			DestructLifetimes(returnedValue?.VarData);
 
 			if (_currentDestructor != null)
 			{
@@ -776,7 +785,7 @@ namespace EvolZero.Core.Analysis.Semantic
 				}
 			}
 
-			return returnedLifetime;
+			return returnedValue;
 		}
 
 		protected override ValueMeta ObjectInitializerHandle(ObjectInitializerExpression expr)
@@ -1126,9 +1135,9 @@ namespace EvolZero.Core.Analysis.Semantic
 			if (leftLifetime != null)
 			{
 				if (leftLifetime.RightKey.KeyType == LifetimeDecl.KeyType.This) 
-					baseLifetime.Connect(Lifetime.ForThis(), Lifetime.CompareType.MoreThan);
+					baseLifetime.Connect(Lifetime.ForThis());
 				else if (leftLifetime.RightKey.KeyType == LifetimeDecl.KeyType.Return) 
-					baseLifetime.Connect(Lifetime.ForReturn(), Lifetime.CompareType.MoreThan);
+					baseLifetime.Connect(Lifetime.ForReturn());
 
 				connected = true;
 			}
@@ -1137,9 +1146,9 @@ namespace EvolZero.Core.Analysis.Semantic
 			if (rightLifetime != null)
 			{
 				if (rightLifetime.LeftKey.KeyType == LifetimeDecl.KeyType.This) 
-					baseLifetime.Connect(Lifetime.ForThis(), Lifetime.CompareType.LessThan);
+					baseLifetime.Connect(Lifetime.ForThis());
 				else if (rightLifetime.LeftKey.KeyType == LifetimeDecl.KeyType.Return) 
-					baseLifetime.Connect(Lifetime.ForReturn(), Lifetime.CompareType.LessThan);
+					baseLifetime.Connect(Lifetime.ForReturn());
 
 				connected = true;
 			}
@@ -1151,6 +1160,9 @@ namespace EvolZero.Core.Analysis.Semantic
 		{
 			if (lifetimes.Any(x => x.LeftKey.KeyType == LifetimeDecl.KeyType.Return && x.RightKey.KeyType == LifetimeDecl.KeyType.This))
 				return Lifetime.ForThis();
+
+			if (lifetimes.Any(x => x.LeftKey.KeyType == LifetimeDecl.KeyType.This && x.RightKey.KeyType == LifetimeDecl.KeyType.Return))
+				return Lifetime.ForOuterArea();
 
 			return Lifetime.ForReturn();
 		}
