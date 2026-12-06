@@ -1056,16 +1056,98 @@ namespace EvolZero.Core.Analysis.Semantic
 			if (block.IsDestructed) return;
 			block.IsDestructed = true;
 
-			foreach (var variable in block.Vars)
+			// Алгоритм уничтожения локальных значений в блоке:
+			// 1) Собираем кандидатов в порядке, обратном созданию (LIFO/стековый порядок).
+			//    Это базовое правило: объекты, созданные позже, должны разрушаться раньше,
+			//    потому что они могут зависеть от более ранних.
+			var pending = new List<ValueMeta>();
+			for (int i = block.Vars.Count - 1; i >= 0; i--)
+				pending.Add(block.Vars[i]);
+
+			// Набор уже уничтоженных owner-значений (или их корней). Нужен не для самого
+			// удаления, а чтобы понимать, какие алиасы уже "освобождены" вместе со своим владельцем.
+			var destroyedOwners = new HashSet<VarMeta>();
+
+			// 2) Делаем несколько проходов по pending. На каждом проходе удаляем только те
+			//    значения, которые безопасно уничтожить прямо сейчас.
+			//    "progress" фиксирует, удалось ли что-то удалить за проход; если за полный проход
+			//    удалений не было, зависимостей по алиасам больше нет и можно перейти к fallback.
+			bool progress = true;
+			while (pending.Count > 0 && progress)
+			{
+				progress = false;
+				for (int i = 0; i < pending.Count; i++)
+				{
+					var variable = pending[i];
+					// excludedVar — значение, которое нельзя уничтожать в этом месте
+					// (например, возвращаемое из функции значение).
+					if (excludedVar != null && variable.VarData == excludedVar)
+					{
+						pending.RemoveAt(i);
+						i--;
+						progress = true;
+						continue;
+					}
+
+					// 3) Ограничение по зависимостям алиасов:
+					// если текущая переменная является владельцем и у неё есть живой алиас,
+					// принадлежащий другому ещё не уничтоженному owner-объекту, то уничтожать
+					// текущий owner нельзя — алиас может читать его память в своём деструкторе.
+					// В этом случае откладываем переменную и пытаемся сначала уничтожить алиас.
+					if (HasLiveOwnedAliases(variable, destroyedOwners, excludedVar))
+						continue;
+
+					ToDestructPointer(variable, false);
+
+					// Фиксируем владельца как уничтоженного, чтобы его алиасы перестали блокировать
+					// другие значения на следующих итерациях.
+					if (variable.VarData != null)
+					{
+						destroyedOwners.Add(variable.VarData);
+						if (variable.VarData.Name != null)
+							_vars.Remove(variable.VarData.Name);
+					}
+
+					pending.RemoveAt(i);
+					i--;
+					progress = true;
+				}
+			}
+
+			// 4) Fallback: если остались элементы, которые нельзя упорядочить только правилом выше
+			// (например, цикл/нестандартная ситуация), уничтожаем их в уже накопленном LIFO-порядке,
+			// кроме excludedVar. Это сохраняет детерминированность.
+			foreach (var variable in pending)
 			{
 				if (excludedVar != null && variable.VarData == excludedVar) continue;
 				ToDestructPointer(variable, false);
 
 				if (variable.VarData?.Name != null)
-				{
 					_vars.Remove(variable.VarData.Name);
-				}
 			}
+		}
+
+		private static bool HasLiveOwnedAliases(ValueMeta value, HashSet<VarMeta> destroyedOwners, VarMeta? excludedVar)
+		{
+			var varData = value.VarData;
+			// Нет метаданных/алиасов — зависимостей по алиасам нет.
+			if (varData == null || !varData.AliasesExists) return false;
+
+			foreach (var alias in varData.Aliases)
+			{
+				// Алиас, который исключён из разрушения (например return), не блокирует владельца.
+				if (alias == excludedVar) continue;
+				// Уже деинициализированный алиас безопасен.
+				if (alias.IsDestructed) continue;
+				// Алиас, чей owner (сам или родитель по Parent-цепочке) уже уничтожен,
+				// тоже не считается живой блокирующей зависимостью.
+				if (alias.IsOwnedByAny(destroyedOwners)) continue;
+				// Иначе алиас ещё жив и потенциально будет читать owner при своём уничтожении,
+				// значит owner уничтожать рано.
+				return true;
+			}
+
+			return false;
 		}
 
 		private bool CheckLifetimes(Lifetime value, Lifetime target)

@@ -99,8 +99,8 @@ public sealed class LifetimeAnalyzerPositiveTests : IDisposable
 		"  Data.Num: 300\n" +
 		"  BorrowData.Num: 10\n" +
 		"Structure destructor. Num: 300\n" +
-		"Structure destructor. Num: 10\n" +
-		"Structure destructor. Num: 2")]
+		"Structure destructor. Num: 2\n" +
+		"Structure destructor. Num: 10")]
 	// Ввод 2: PassOwnerRef забирает владение obj в else-if-ветке (объект удалён внутри неё);
 	// structureOne деинициализирован в if-ветке, поэтому его деструктор вставлен в else-if-ветку.
 	[InlineData(2,
@@ -117,8 +117,8 @@ public sealed class LifetimeAnalyzerPositiveTests : IDisposable
 		"  Data.Num: 300\n" +
 		"  BorrowData.Num: 10\n" +
 		"Structure destructor. Num: 300\n" +
-		"Structure destructor. Num: 10\n" +
-		"Structure destructor. Num: 57")]
+		"Structure destructor. Num: 57\n" +
+		"Structure destructor. Num: 10")]
 	// Ввод 3: PassBorrowRef не забирает владение; в else-ветку вставлены деструкторы structureOne и obj.
 	[InlineData(3,
 		"num is 3\n" +
@@ -134,8 +134,8 @@ public sealed class LifetimeAnalyzerPositiveTests : IDisposable
 		"  Data.Num: 300\n" +
 		"  BorrowData.Num: 10\n" +
 		"Structure destructor. Num: 300\n" +
-		"Structure destructor. Num: 10\n" +
-		"Structure destructor. Num: 57")]
+		"Structure destructor. Num: 57\n" +
+		"Structure destructor. Num: 10")]
 	public void IfElseDestructionOrder_OwnershipAndBorrowAcrossBranches(int input, string expectedOutput)
 	{
 		// Правило 6 + механика LiftimesConsumer: деинициализация в любой ветке if/else-if/else
@@ -185,8 +185,8 @@ public sealed class LifetimeAnalyzerPositiveTests : IDisposable
 		{
 			"7", // box.Num() после вызова Put с 'b ~ this'
 			"8", // запись через алиас-поле Data видна источнику
-			"Structure dtor: 1", // удаление первого установленного через конструктор значения
-			"Structure dtor: 8", // владелец source удалён в конце main с финальным значением
+			"Structure dtor: 8", // владелец source удалён первым (обратный порядок локальных)
+			"Structure dtor: 1", // base-значение удалено после box, чтобы ref-поле box.Data оставалось валидным
 		});
 	}
 
@@ -250,19 +250,19 @@ public sealed class LifetimeAnalyzerPositiveTests : IDisposable
 	[Theory]
 	[InlineData(-1,
 		"EXIT Count: 5\n" +
-		"CounterCore destructor. Id: 1\n" +
-		"CounterCore destructor. Seed: 4\n" +
 		"Counter destructor. Id: 1\n" +
-		"Counter destructor. Count: 5")]
+		"Counter destructor. Count: 5\n" +
+		"CounterCore destructor. Id: 1\n" +
+		"CounterCore destructor. Seed: 4")]
 	[InlineData(3,
 		"Count: 5\n" +
 		"Count: 15\n" +
 		"Count: 37\n" +
 		"EXIT Count: 37\n" +
-		"CounterCore destructor. Id: 1\n" +
-		"CounterCore destructor. Seed: 11\n" +
 		"Counter destructor. Id: 1\n" +
-		"Counter destructor. Count: 37")]
+		"Counter destructor. Count: 37\n" +
+		"CounterCore destructor. Id: 1\n" +
+		"CounterCore destructor. Seed: 11")]
 	[InlineData(7,
 		"Count: 5\n" +
 		"Count: 19\n" +
@@ -283,10 +283,10 @@ public sealed class LifetimeAnalyzerPositiveTests : IDisposable
 		"CounterCore destructor. Seed: 0\n" +
 		"Count: 131\n" +
 		"EXIT Count: 131\n" +
-		"CounterCore destructor. Id: 1\n" +
-		"CounterCore destructor. Seed: 21\n" +
 		"Counter destructor. Id: 6\n" +
-		"Counter destructor. Count: 131")]
+		"Counter destructor. Count: 131\n" +
+		"CounterCore destructor. Id: 1\n" +
+		"CounterCore destructor. Seed: 21")]
 	[InlineData(10,
 		"Count: 5\n" +
 		"Count: 22\n" +
@@ -331,10 +331,10 @@ public sealed class LifetimeAnalyzerPositiveTests : IDisposable
 		"CounterCore destructor. Seed: 0\n" +
 		"Count: 302\n" +
 		"EXIT Count: 302\n" +
-		"CounterCore destructor. Id: 1\n" +
-		"CounterCore destructor. Seed: 33\n" +
 		"Counter destructor. Id: 9\n" +
-		"Counter destructor. Count: 302")]
+		"Counter destructor. Count: 302\n" +
+		"CounterCore destructor. Id: 1\n" +
+		"CounterCore destructor. Seed: 33")]
 	public void LT_Positive_IfInWhileDestructionOrder(int input, string expectedOutput)
 	{
 		string exePath = _compiler.Compile("LifetimeAnalyzerPositive", ["LT_Positive_IfInWhileDestructionOrder.cev"]);

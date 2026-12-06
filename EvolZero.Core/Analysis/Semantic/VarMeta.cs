@@ -66,5 +66,11 @@
 				LinkVars(linkedVar);
 			}
 		}
+
+		internal bool IsOwnedByAny(HashSet<VarMeta> owners)
+		{
+			if (owners.Contains(this)) return true;
+			return Parent?.IsOwnedByAny(owners) ?? false;
+		}
 	}
 }
