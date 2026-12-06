@@ -150,7 +150,7 @@ namespace EvolZero.Generation
             for (int i = 0; i < valueAccessors.Length; i++)
             {
                 IValueAccessor accessor = valueAccessors[i];
-                if (funcDesc.ArgumentsTypes.Length < i)
+                if (i < funcDesc.ArgumentsTypes.Length)
                 {
                     accessor = TruncIfInt(funcDesc.ArgumentsTypes[i], accessor);
                 }
