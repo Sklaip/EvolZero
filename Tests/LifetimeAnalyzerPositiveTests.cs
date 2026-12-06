@@ -357,6 +357,202 @@ public sealed class LifetimeAnalyzerPositiveTests : IDisposable
 		Assert.Equal(expectedLines, actualLines);
 	}
 
+	[Fact]
+	public void ComplexLifetimeScenarios_Test1_TransitiveLifetimes()
+	{
+		string exePath = _compiler.Compile("LifetimeAnalyzerPositive", ["LT_Positive_ComplexLifetimeScenarios.cev"]);
+		var result = ExecutableRunner.Run(exePath, workingDirectory: _compiler.WorkDir, standardInput: "1\n");
+		Assert.False(result.TimedOut, "Программа превысила таймаут.");
+		Assert.Equal(0, result.ExitCode);
+		Assert.Equal(new[]
+		{
+			"Values: 42, 42",
+			"Updated through alias: 99",
+			"[dtor] DoubleIntWrapper(99)",
+			"[dtor] IntWrapper(BorrowInt=99, Id=42)",
+		}, TestAssertions.NormalizeLines(result.StandardOutput));
+	}
+
+	[Theory]
+	[InlineData(1, new[]
+	{
+		"intValue: 2",
+		"intWapper: 2",
+		"holder: 2",
+		"doubleWrapper.BorrowWrapperValue: 1",
+		"doubleWrapper.BorrowWrapper.BorrowInt: 2",
+		"doubleWrapper.OwnWrapper.BorrowInt: 1",
+		"change",
+		"holder: 2",
+		"doubleWrapper.BorrowWrapperValue: 4",
+		"doubleWrapper.BorrowWrapper.BorrowInt: 2",
+		"doubleWrapper.OwnWrapper.BorrowInt: 4",
+		"[dtor] IntWrapperHolder(Index=5, Content=2)",
+		"[dtor] IntWrapper(BorrowInt=2, Id=2)",
+		"[dtor] DoubleIntWrapper(4)",
+		"[dtor] IntWrapper(BorrowInt=4, Id=1)",
+		"[dtor] IntWrapper(BorrowInt=2, Id=0)",
+		"[dtor] IntValueWrapper(2)",
+	})]
+	[InlineData(4, new[]
+	{
+		"intValue: 8",
+		"intWapper: 8",
+		"holder: 8",
+		"doubleWrapper.BorrowWrapperValue: 4",
+		"doubleWrapper.BorrowWrapper.BorrowInt: 8",
+		"doubleWrapper.OwnWrapper.BorrowInt: 4",
+		"change",
+		"holder: 8",
+		"doubleWrapper.BorrowWrapperValue: 7",
+		"doubleWrapper.BorrowWrapper.BorrowInt: 8",
+		"doubleWrapper.OwnWrapper.BorrowInt: 7",
+		"[dtor] IntWrapperHolder(Index=5, Content=8)",
+		"[dtor] IntWrapper(BorrowInt=8, Id=2)",
+		"[dtor] DoubleIntWrapper(7)",
+		"[dtor] IntWrapper(BorrowInt=7, Id=1)",
+		"[dtor] IntWrapper(BorrowInt=8, Id=0)",
+		"[dtor] IntValueWrapper(8)",
+	})]
+	[InlineData(7, new[]
+	{
+		"intValue: 14",
+		"intWapper: 14",
+		"holder: 14",
+		"doubleWrapper.BorrowWrapperValue: 7",
+		"doubleWrapper.BorrowWrapper.BorrowInt: 14",
+		"doubleWrapper.OwnWrapper.BorrowInt: 7",
+		"change",
+		"holder: 14",
+		"doubleWrapper.BorrowWrapperValue: 10",
+		"doubleWrapper.BorrowWrapper.BorrowInt: 14",
+		"doubleWrapper.OwnWrapper.BorrowInt: 10",
+		"[dtor] IntWrapperHolder(Index=5, Content=14)",
+		"[dtor] IntWrapper(BorrowInt=14, Id=2)",
+		"[dtor] DoubleIntWrapper(10)",
+		"[dtor] IntWrapper(BorrowInt=10, Id=1)",
+		"[dtor] IntWrapper(BorrowInt=14, Id=0)",
+		"[dtor] IntValueWrapper(14)",
+	})]
+	public void ComplexLifetimeScenarios_Test2_ValuePassingWithoutVar(int inputNum, string[] expectedLines)
+	{
+		string exePath = _compiler.Compile("LifetimeAnalyzerPositive", ["LT_Positive_ComplexLifetimeScenarios.cev"]);
+		var result = ExecutableRunner.Run(exePath, workingDirectory: _compiler.WorkDir, standardInput: $"2\n{inputNum}\n");
+		Assert.False(result.TimedOut, "Программа превысила таймаут.");
+		Assert.Equal(0, result.ExitCode);
+		Assert.Equal(expectedLines, TestAssertions.NormalizeLines(result.StandardOutput));
+	}
+
+	[Fact]
+	public void ComplexLifetimeScenarios_Test3_BuilderScopedLifetimes()
+	{
+		string exePath = _compiler.Compile("LifetimeAnalyzerPositive", ["LT_Positive_ComplexLifetimeScenarios.cev"]);
+		var result = ExecutableRunner.Run(exePath, workingDirectory: _compiler.WorkDir, standardInput: "3\n");
+		Assert.False(result.TimedOut, "Программа превысила таймаут.");
+		Assert.Equal(0, result.ExitCode);
+		Assert.Equal(new[]
+		{
+			"Built 1: 100",
+			"[dtor] DoubleIntWrapper(100)",
+			"[dtor] IntWrapper(BorrowInt=100, Id=100)",
+			"Built 2: 200",
+			"[dtor] DoubleIntWrapper(200)",
+			"[dtor] IntWrapper(BorrowInt=200, Id=200)",
+			"Built 3: 150",
+			"[dtor] DoubleIntWrapper(150)",
+			"[dtor] IntWrapper(BorrowInt=150, Id=150)",
+			"[dtor] DoubleIntWrapperBuilder(150)",
+		}, TestAssertions.NormalizeLines(result.StandardOutput));
+	}
+
+	[Fact]
+	public void ComplexLifetimeScenarios_Test4_ExchangeAndJointTransfer()
+	{
+		string exePath = _compiler.Compile("LifetimeAnalyzerPositive", ["LT_Positive_ComplexLifetimeScenarios.cev"]);
+		var result = ExecutableRunner.Run(exePath, workingDirectory: _compiler.WorkDir, standardInput: "4\n");
+		Assert.False(result.TimedOut, "Программа превысила таймаут.");
+		Assert.Equal(0, result.ExitCode);
+		Assert.Equal(new[]
+		{
+			"After exchange: detached=10, current=55",
+			"ConsumeLinkedPair: holder.Index=10, holder.Content=55, detached=10",
+			"[dtor] IntWrapper(BorrowInt=10, Id=10)",
+			"[dtor] IntWrapperHolder(Index=10, Content=55)",
+			"[dtor] IntWrapper(BorrowInt=55, Id=55)",
+		}, TestAssertions.NormalizeLines(result.StandardOutput));
+	}
+
+	[Fact]
+	public void ComplexLifetimeScenarios_Test5_ExchangeOverwriteAndDestructors()
+	{
+		string exePath = _compiler.Compile("LifetimeAnalyzerPositive", ["LT_Positive_ComplexLifetimeScenarios.cev"]);
+		var result = ExecutableRunner.Run(exePath, workingDirectory: _compiler.WorkDir, standardInput: "5\n");
+		Assert.False(result.TimedOut, "Программа превысила таймаут.");
+		Assert.Equal(0, result.ExitCode);
+		Assert.Equal(new[]
+		{
+			"[dtor] IntWrapper(BorrowInt=1, Id=1)",
+			"After 1st exchange, sink1=100",
+			"After 2nd exchange, sink2=1, holder.Content=2",
+			"[dtor] IntWrapper(BorrowInt=1, Id=1)",
+			"[dtor] IntWrapper(BorrowInt=100, Id=100)",
+			"[dtor] IntWrapperHolder(Index=100, Content=2)",
+			"[dtor] IntWrapper(BorrowInt=2, Id=2)",
+		}, TestAssertions.NormalizeLines(result.StandardOutput));
+	}
+
+	[Fact]
+	public void ComplexLifetimeScenarios_Test6_HolderAndWorkerWorkflow()
+	{
+		string exePath = _compiler.Compile("LifetimeAnalyzerPositive", ["LT_Positive_ComplexLifetimeScenarios.cev"]);
+		var result = ExecutableRunner.Run(exePath, workingDirectory: _compiler.WorkDir, standardInput: "6\n");
+		Assert.False(result.TimedOut, "Программа превысила таймаут.");
+		Assert.Equal(0, result.ExitCode);
+		Assert.Equal(new[]
+		{
+			"Worker inner via GetInnerWrapper: 7",
+			"Exchanged via Worker.TookIntWrapperToReturn: 11",
+			"[dtor] IntWrapper(BorrowInt=11, Id=11)",
+			"[dtor] Worker(Inner=7)",
+			"[dtor] IntWrapper(BorrowInt=7, Id=7)",
+			"[dtor] IntWrapperHolder(Index=7, Content=22)",
+			"[dtor] IntWrapper(BorrowInt=22, Id=22)",
+		}, TestAssertions.NormalizeLines(result.StandardOutput));
+	}
+
+	[Fact]
+	public void ComplexLifetimeScenarios_Test7_BranchingOwnershipAndExchange()
+	{
+		string exePath = _compiler.Compile("LifetimeAnalyzerPositive", ["LT_Positive_ComplexLifetimeScenarios.cev"]);
+		var result = ExecutableRunner.Run(exePath, workingDirectory: _compiler.WorkDir, standardInput: "7\n");
+		Assert.False(result.TimedOut, "Программа превысила таймаут.");
+		Assert.Equal(0, result.ExitCode);
+		Assert.Equal(new[]
+		{
+			"ConsumeIntWrapper: 200",
+			"[dtor] IntWrapper(BorrowInt=200, Id=200)",
+			"Branch 1 done",
+			"After if-else: holder.Content=100, w2=300",
+			"[dtor] IntWrapper(BorrowInt=300, Id=300)",
+			"[dtor] IntWrapperHolder(Index=5, Content=100)",
+			"[dtor] IntWrapper(BorrowInt=100, Id=100)",
+
+			"[dtor] IntWrapper(BorrowInt=300, Id=300)",
+			"Branch 2 swapped, w2=100",
+			"After if-else: holder.Content=200, w2=100",
+			"[dtor] IntWrapper(BorrowInt=100, Id=100)",
+			"[dtor] IntWrapperHolder(Index=5, Content=200)",
+			"[dtor] IntWrapper(BorrowInt=200, Id=200)",
+
+			"ReadWrapper: 200",
+			"[dtor] IntWrapper(BorrowInt=200, Id=200)",
+			"After if-else: holder.Content=100, w2=300",
+			"[dtor] IntWrapper(BorrowInt=300, Id=300)",
+			"[dtor] IntWrapperHolder(Index=5, Content=100)",
+			"[dtor] IntWrapper(BorrowInt=100, Id=100)",
+		}, TestAssertions.NormalizeLines(result.StandardOutput));
+	}
+
 	public void Dispose()
 	{
 		_compiler.Dispose();

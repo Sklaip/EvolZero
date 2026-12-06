@@ -1,0 +1,451 @@
+namespace Program;
+
+extern infargs int printf(ref byte ptr);
+extern infargs int scanf(ref byte ptr);
+
+class IntWrapper
+{
+	public ref int BorrowInt;
+	public int Id;
+
+	public ctor(ref int borrowInt, int id) lifetimes(borrowInt ~ this)
+	{
+		Id = id;
+		ref BorrowInt = borrowInt;
+	}
+
+	public ctor(ref int borrowInt) lifetimes(borrowInt ~ this)
+	{
+		Id = borrowInt;
+		ref BorrowInt = borrowInt;
+	}
+
+	public ref int GetBorrowInt() lifetimes(return ~ this)
+	{
+		return ref BorrowInt;
+	}
+
+	public dtor()
+	{
+		int value = BorrowInt;
+		printf(ref "[dtor] IntWrapper(BorrowInt=%d, Id=%d)\n", value, Id);
+	}
+}
+
+class DoubleIntWrapper
+{
+	public refo IntWrapper OwnWrapper;
+	public ref IntWrapper BorrowWrapper;
+	public ref int BorrowWrapperValue;
+
+	public ctor(refo IntWrapper ownWrapper, ref IntWrapper borrowWrapper) lifetimes(ownWrapper ~ this, borrowWrapper ~ this)
+	{
+		ref BorrowWrapperValue = ownWrapper.GetBorrowInt();
+		ref BorrowWrapper = borrowWrapper;
+
+		refo OwnWrapper = ownWrapper;
+		ref BorrowWrapperValue = OwnWrapper.GetBorrowInt();		
+	}
+
+	public ctor(refo IntWrapper ownWrapper) lifetimes(ownWrapper ~ this)
+	{
+		refo OwnWrapper = ownWrapper;
+		ref BorrowWrapper = OwnWrapper;
+
+		ref BorrowWrapperValue = BorrowWrapper.GetBorrowInt();
+	}
+
+	public dtor()
+	{
+		int value = BorrowWrapperValue;
+		printf(ref "[dtor] DoubleIntWrapper(%d)\n", value);
+	}
+}
+
+class DoubleIntWrapperBuilder
+{
+	public ref int BorrowInt;
+
+	public ctor(ref int borrowInt) lifetimes(borrowInt ~ this)
+	{
+		ref BorrowInt = borrowInt;
+	}
+
+	public refo DoubleIntWrapper Build() lifetimes(return ~ this) // здесь reutrn этой функции по времени жизни должен быть меньше или равен this
+	{
+		return new DoubleIntWrapper(new IntWrapper(ref BorrowInt)); 
+	}
+
+	public refo DoubleIntWrapper Build(ref int num) lifetimes(num ~ return)
+	{
+		return new DoubleIntWrapper(new IntWrapper(ref num));
+	}
+
+	public dtor()
+	{
+		int value = BorrowInt;
+		printf(ref "[dtor] DoubleIntWrapperBuilder(%d)\n", value);
+	}
+
+}
+
+class IntWrapperHolder
+{
+	public own ref IntWrapper Content;
+	public int Index;
+
+	public ctor(int index)
+	{
+		Index = index;
+		refo Content = new IntWrapper(loc Index);
+	}
+
+	public ctor(int index, refo IntWrapper content)
+	{
+		Index = index;
+		refo Content = content;
+	}
+
+	public dtor()
+	{
+		int contentVal = Content.GetBorrowInt();
+		printf(ref "[dtor] IntWrapperHolder(Index=%d, Content=%d)\n", Index, contentVal);
+	}
+}
+
+class Worker
+{
+	public int xer = 0;
+	public ref IntWrapper InnerWrapper;
+
+	public ctor(ref IntWrapper innerWrapper) lifetimes(innerWrapper ~ this)
+	{
+		ref InnerWrapper = innerWrapper;
+	}
+
+	public refo IntWrapper TookIntWrapperToReturn(refo IntWrapper content) lifetimes(content ~ return)
+	{
+		return refo content;
+	}
+
+	public refo IntWrapper TookStrctToReturnForWrong(refo IntWrapper content)
+	{
+		return refo content;
+	}
+
+	public ref IntWrapper GetInnerWrapper() lifetimes(return ~ this)
+	{
+		return ref InnerWrapper;
+	}
+
+	public void SetNewInnerWrapper(ref DoubleIntWrapper content) lifetimes (content ~ this)
+	{
+		ref InnerWrapper = content.OwnWrapper;
+	}
+
+	public void SetNewInnerWrapperByBorrow(ref DoubleIntWrapper content) lifetimes (content ~ this)
+	{
+		ref InnerWrapper = content.BorrowWrapper;
+	}
+
+	public ref int UnpackWrapper(ref DoubleIntWrapper doubleWrapper) lifetimes(doubleWrapper ~ this)
+	{
+		return ref doubleWrapper.BorrowWrapper.GetBorrowInt();
+	}
+
+	public dtor()
+	{
+		int value = InnerWrapper.GetBorrowInt();
+		printf(ref "[dtor] Worker(Inner=%d)\n", value);
+	}
+}
+
+class IntValueWrapper
+{
+	public int Value;
+	public ctor(int value)
+	{
+		Value = value;
+	}
+
+	public dtor()
+	{
+		printf(ref "[dtor] IntValueWrapper(%d)\n", Value);
+	}
+}
+
+void ReadWrapper(ref IntWrapper w)
+{
+	int value = w.GetBorrowInt();
+	printf(ref "ReadWrapper: %d\n", value);
+}
+
+void ConsumeIntWrapper(refo IntWrapper w)
+{
+	int value = w.GetBorrowInt();
+	printf(ref "ConsumeIntWrapper: %d\n", value);
+}
+
+void ConsumeLinkedPair(refo IntWrapperHolder holder, refo IntWrapper detached) //lifetimes(holder ~ detached)
+{
+	int dVal = detached.GetBorrowInt();
+	int cVal = holder.Content.GetBorrowInt();
+	printf(ref "  ConsumeLinkedPair: holder.Index=%d, holder.Content=%d, detached=%d\n", holder.Index, cVal, dVal);
+}
+
+// ============================================================================
+// ТЕСТ 1: Транзитивные времена жизни и цепочка заимствований
+// Проверяем: владение OwnWrapper внутри DoubleIntWrapper, чтение через
+// BorrowWrapper и BorrowWrapperValue, однократный вызов dtor у IntWrapper.
+// ============================================================================
+void Test1_TransitiveLifetimes()
+{
+	int baseVal = 42;
+
+	refo IntWrapper iw = new IntWrapper(loc baseVal);
+	refo DoubleIntWrapper dw = new DoubleIntWrapper(refo iw);
+
+	int fromField = dw.BorrowWrapperValue;
+	int fromMethod = dw.BorrowWrapper.GetBorrowInt();
+	printf(ref "Values: %d, %d\n", fromField, fromMethod);
+
+	baseVal = 99;
+	int updated = dw.BorrowWrapperValue;
+	printf(ref "Updated through alias: %d\n", updated);
+	// При выходе: удалится dw -> удалится OwnWrapper(99).
+	// BorrowWrapper повторно объект не удаляет.
+}
+
+void Test2_ValuePassingWithoutVar()
+{
+	int inputNum = 0;
+    	scanf(ref "%d", loc inputNum);
+
+	refo IntValueWrapper intValue = new IntValueWrapper(inputNum * 2);
+	refo IntWrapper intWapper = new IntWrapper(loc intValue.Value, 0);
+	printf(ref "intValue: %d\n", intValue.Value);
+	printf(ref "intWapper: %d\n", intWapper.BorrowInt);
+
+	refo DoubleIntWrapper doubleWrapper = new DoubleIntWrapper(new IntWrapper(loc inputNum, 1), ref intWapper);
+	refo IntWrapperHolder holder = new IntWrapperHolder(5, new IntWrapper(loc intValue.Value, 2));
+
+	printf(ref "holder: %d\n", holder.Content.BorrowInt);
+	printf(ref "doubleWrapper.BorrowWrapperValue: %d\n", doubleWrapper.BorrowWrapperValue);
+	printf(ref "doubleWrapper.BorrowWrapper.BorrowInt: %d\n", doubleWrapper.BorrowWrapper.BorrowInt);
+	printf(ref "doubleWrapper.OwnWrapper.BorrowInt: %d\n", doubleWrapper.OwnWrapper.BorrowInt);
+
+	printf(ref "change\n");
+	inputNum = inputNum + 3;
+
+	printf(ref "holder: %d\n", holder.Content.BorrowInt);
+	printf(ref "doubleWrapper.BorrowWrapperValue: %d\n", doubleWrapper.BorrowWrapperValue);
+	printf(ref "doubleWrapper.BorrowWrapper.BorrowInt: %d\n", doubleWrapper.BorrowWrapper.BorrowInt);
+	printf(ref "doubleWrapper.OwnWrapper.BorrowInt: %d\n", doubleWrapper.OwnWrapper.BorrowInt);
+}
+
+// ============================================================================
+// ТЕСТ 3: DoubleIntWrapperBuilder в разных областях видимости
+// Проверяем: время жизни возвращаемого объекта <= this (или аргумента num),
+// результат может умирать раньше билдера и исходной переменной.
+// ============================================================================
+void Test3_BuilderScopedLifetimes()
+{
+	int outerNum = 100;
+	refo DoubleIntWrapperBuilder builder = new DoubleIntWrapperBuilder(loc outerNum);
+
+	if (1 == 1)
+	{
+		refo DoubleIntWrapper built1 = builder.Build();
+		int v1 = built1.BorrowWrapperValue;
+		printf(ref "Built 1: %d\n", v1);
+	} // built1 удаляется здесь; builder и outerNum продолжают жить
+
+	int innerNum = 200;
+
+	if (1 == 1)
+	{
+		refo DoubleIntWrapper built2 = builder.Build(loc innerNum);
+		int v2 = built2.BorrowWrapperValue;
+		printf(ref "Built 2: %d\n", v2);
+	} // built2 удаляется до innerNum и builder
+
+	outerNum = 150;
+	refo DoubleIntWrapper built3 = builder.Build();
+	int v3 = built3.BorrowWrapperValue;
+	printf(ref "Built 3: %d\n", v3);
+}
+
+// ============================================================================
+// ТЕСТ 4: Оператор обмена <- и совместная передача связанных ссылок
+// Проверяем: связывание holder и detached после <- и
+// изменение времени жизни обеих связанных ссылок одновременно.
+// ============================================================================
+void Test4_ExchangeAndJointTransfer()
+{
+	int num = 55;
+
+	refo IntWrapper replacement = new IntWrapper(loc num);
+	refo IntWrapperHolder holder = new IntWrapperHolder(10);
+
+	// holder.Content ссылался на holder.Index(10); после обмена он уходит в detached,
+	// поэтому holder и detached становятся связанными ссылками.
+	refo IntWrapper detached = refo holder.Content <- replacement;
+
+	int detachedVal = detached.GetBorrowInt();
+	int currentVal = holder.Content.GetBorrowInt();
+	printf(ref "After exchange: detached=%d, current=%d\n", detachedVal, currentVal);
+
+	// Уменьшаем время жизни сразу обоих связанных объектов через lifetimes(holder ~ detached)
+	//TODO: потом сделать через вызов ConsumeLinkedPair(refo holder, refo detached);
+	int dVal = detached.GetBorrowInt();
+	int cVal = holder.Content.GetBorrowInt();
+	printf(ref "ConsumeLinkedPair: holder.Index=%d, holder.Content=%d, detached=%d\n", holder.Index, cVal, dVal);
+}
+
+// ============================================================================
+// ТЕСТ 5: Перезапись несвязанного refo через <- и серия обменов
+// Проверяем что старый объект в sink удаляется мгновенно при <-
+// и сохранность времен жизни при нескольких последовательных обменах.
+// ============================================================================
+void Test5_ExchangeOverwriteAndDestructors()
+{
+	int a = 1;
+	int b = 2;
+
+	refo IntWrapperHolder holder = new IntWrapperHolder(100);
+	refo IntWrapper firstNew = new IntWrapper(loc a);
+	refo IntWrapper secondNew = new IntWrapper(loc b);
+	refo IntWrapper sink1 = new IntWrapper(loc a);
+
+	//TODO: тут проеб, ошибки не будет
+	// refo IntWrapper sink11 = new IntWrapper(loc a);
+	// ref IntWrapper borrow = sink1;
+	// refo sink1 = sink11;
+
+	// Старый sink1(1) должен удалиться немедленно; в sink1 попадает IntWrapper(100)
+	// Примечание: здесь sink1 и holder становятся связанными.
+	refo sink1 = refo holder.Content <- firstNew;
+	int v1 = sink1.GetBorrowInt();
+	printf(ref "After 1st exchange, sink1=%d\n", v1);
+
+	// Второй обмен сохраняем в новую переменную того же скоупа, чтобы не менять время жизни sink1
+	refo IntWrapper sink2 = refo holder.Content <- secondNew;
+	int v2 = sink2.GetBorrowInt();
+	int v3 = holder.Content.GetBorrowInt();
+	printf(ref "After 2nd exchange, sink2=%d, holder.Content=%d\n", v2, v3);
+}
+
+// ============================================================================
+// ТЕСТ 6: Комплексный сценарий IntWrapperHolder + Worker
+// Проверяем: связывание через <-, заимствование Worker'ом, получение ref из
+// Worker в дочернем скоупе и проброс результата второго <- через TookIntWrapperToReturn.
+// ============================================================================
+void Test6_HolderAndWorkerWorkflow()
+{
+	int num1 = 11;
+	int num2 = 22;
+
+	refo IntWrapper w1 = new IntWrapper(loc num1);
+	refo IntWrapper w2 = new IntWrapper(loc num2);
+	refo IntWrapperHolder holder = new IntWrapperHolder(7);
+
+	refo IntWrapper exchanged1 = refo holder.Content <- w1;
+	refo Worker worker = new Worker(ref exchanged1);
+
+	if (1 == 1)
+	{
+		ref IntWrapper borrowed = worker.GetInnerWrapper();
+		int bVal = borrowed.GetBorrowInt();
+		printf(ref "Worker inner via GetInnerWrapper: %d\n", bVal);
+	}
+
+	// Второй обмен возвращает w1(11), пробрасываем через Worker в exchanged2
+	refo IntWrapper exchanged2 = worker.TookIntWrapperToReturn(refo holder.Content <- w2);
+	int ex2Val = exchanged2.GetBorrowInt();
+	printf(ref "Exchanged via Worker.TookIntWrapperToReturn: %d\n", ex2Val);
+}
+
+// ============================================================================
+// ТЕСТ 7: Ветвления if / else if / else с передачей владения и <-
+// Проверяем консервативную деинициализацию w1 на выходе из блока
+// и немедленное/консервативное удаление в остальных ветках без висячих ссылок.
+// ============================================================================
+void Test7_BranchingOwnershipAndExchange(int branch)
+{
+	int num0 = 100;
+	int num1 = 200;
+	int num2 = 300;
+
+	// Используем 2-аргументный конструктор, чтобы Content ссылался на num0 (а не на holder.Index)
+	refo IntWrapperHolder holder = new IntWrapperHolder(5, new IntWrapper(loc num0));
+	refo IntWrapper w1 = new IntWrapper(loc num1);
+	refo IntWrapper w2 = new IntWrapper(loc num2);
+
+	if (branch == 1)
+	{
+		// Отдаём владение w1 -> в ветках 2 и 3 w1 должен либо уйти, либо удалиться
+		ConsumeIntWrapper(refo w1);
+		printf(ref "Branch 1 done\n");
+	}
+	else if (branch == 2)
+	{
+		// Старый w2(300) удаляется сразу; w1(200) уходит в holder.Content;
+		// старый holder.Content(100) попадает в w2, связывая holder и w2.
+		refo w2 = refo holder.Content <- w1;
+		int swapped = w2.GetBorrowInt();
+		printf(ref "Branch 2 swapped, w2=%d\n", swapped);
+	}
+	else
+	{
+		// Просто читаем w1 без перемещения
+		ReadWrapper(ref w1);
+		// На выходе из else w1 должен удалиться, так как в branch 1 и 2 владение им отдано
+	}
+
+	// После if/else-if/else: w1 деинициализирован, но holder и w2 живы во всех 3 ветках
+	int hVal = holder.Content.GetBorrowInt();
+	int w2Val = w2.GetBorrowInt();
+	printf(ref "After if-else: holder.Content=%d, w2=%d\n", hVal, w2Val);
+}
+
+int main()
+{
+	int testNum = 0;
+    scanf(ref "%d", loc testNum);
+
+	if(testNum == 1)
+	{
+		Test1_TransitiveLifetimes();
+	}
+	else if(testNum == 2)
+	{
+		Test2_ValuePassingWithoutVar();
+	}
+	else if(testNum == 3)
+	{
+		Test3_BuilderScopedLifetimes();
+	}
+	else if(testNum == 4)
+	{
+		Test4_ExchangeAndJointTransfer();
+	}
+	else if(testNum == 5)
+	{
+		Test5_ExchangeOverwriteAndDestructors();
+	}
+	else if(testNum == 6)
+	{
+		Test6_HolderAndWorkerWorkflow();
+	}
+	else if(testNum == 7)
+	{
+		Test7_BranchingOwnershipAndExchange(1);
+		printf(ref "\n");
+		Test7_BranchingOwnershipAndExchange(2);
+		printf(ref "\n");
+		Test7_BranchingOwnershipAndExchange(3);
+	}
+
+
+	return 0;
+}
