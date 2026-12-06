@@ -22,7 +22,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 	{
 		// Правило 5: переменная деинициализирована после передачи владения в функцию.
 		TestAssertions.AssertCompilationFails(
-			_compiler, "LifetimeAnalyzerNegative", "LT001_UseAfterFunctionMove.cev", "LT001");
+			_compiler, "LifetimeAnalyzerNegative", "LT001_UseAfterFunctionMove.cev", new ExpectedDiagnostic("LT001", 26));
 	}
 
 	[Fact]
@@ -30,7 +30,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 	{
 		// Правило 5: после переноса владения в другую ссылку источник использовать нельзя.
 		TestAssertions.AssertCompilationFails(
-			_compiler, "LifetimeAnalyzerNegative", "LT001_UseAfterRefMove.cev", "LT001");
+			_compiler, "LifetimeAnalyzerNegative", "LT001_UseAfterRefMove.cev", new ExpectedDiagnostic("LT001", 21));
 	}
 
 	[Fact]
@@ -38,7 +38,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 	{
 		// Правило 6: деинициализация в любой ветке => переменная деинициализирована после if/else.
 		TestAssertions.AssertCompilationFails(
-			_compiler, "LifetimeAnalyzerNegative", "LT001_DeinitInIfThenUse.cev", "LT001");
+			_compiler, "LifetimeAnalyzerNegative", "LT001_DeinitInIfThenUse.cev", new ExpectedDiagnostic("LT001", 29));
 	}
 
 	[Fact]
@@ -46,7 +46,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 	{
 		// Правило 4: нельзя присваивать в более долгоживущую ссылку объект из внутреннего блока.
 		TestAssertions.AssertCompilationFails(
-			_compiler, "LifetimeAnalyzerNegative", "LT002_InnerToOuter.cev", "LT002");
+			_compiler, "LifetimeAnalyzerNegative", "LT002_InnerToOuter.cev", new ExpectedDiagnostic("LT002", 23));
 	}
 
 	[Fact]
@@ -54,7 +54,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 	{
 		// Правило 4: объект внутреннего блока нельзя класть в поле (лайфтайм поля = лайфтайм объекта).
 		TestAssertions.AssertCompilationFails(
-			_compiler, "LifetimeAnalyzerNegative", "LT002_ShorterIntoField.cev", "LT002");
+			_compiler, "LifetimeAnalyzerNegative", "LT002_ShorterIntoField.cev", new ExpectedDiagnostic("LT002", 36));
 	}
 
 	[Fact]
@@ -63,7 +63,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 		// Правило 8: ref-параметр (и this) живут «бесконечно долго», назначать их в поле нельзя.
 		// FIXME: может быть зелёным не сразу — зависит от текущей зрелости LifeTimesAnalyzer.
 		TestAssertions.AssertCompilationFails(
-			_compiler, "LifetimeAnalyzerNegative", "LT002_BorrowArgIntoClassField.cev", "LT002");
+			_compiler, "LifetimeAnalyzerNegative", "LT002_BorrowArgIntoClassField.cev", new ExpectedDiagnostic("LT002", 26));
 	}
 
 	[Fact]
@@ -71,7 +71,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 	{
 		// Правило 2: заимствованную (ref) ссылку нельзя присваивать во владеющую (refo).
 		TestAssertions.AssertCompilationFails(
-			_compiler, "LifetimeAnalyzerNegative", "LT003_BorrowIntoOwner.cev", "LT003");
+			_compiler, "LifetimeAnalyzerNegative", "LT003_BorrowIntoOwner.cev", new ExpectedDiagnostic("LT003", 18));
 	}
 
 	[Fact]
@@ -79,7 +79,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 	{
 		// Правило: функция возвращает только владеющие ссылки; возврат ref запрещён.
 		TestAssertions.AssertCompilationFails(
-			_compiler, "LifetimeAnalyzerNegative", "LT005_ReturnBorrowRef.cev", "LT005");
+			_compiler, "LifetimeAnalyzerNegative", "LT005_ReturnBorrowRef.cev", new ExpectedDiagnostic("LT005", 11));
 	}
 
 	[Fact]
@@ -87,7 +87,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 	{
 		// Правило: снять владеющую ссылку с поля можно только через '<-'.
 		TestAssertions.AssertCompilationFails(
-			_compiler, "LifetimeAnalyzerNegative", "LT006_StripFieldOwnerPlainAssign.cev", "LT006");
+			_compiler, "LifetimeAnalyzerNegative", "LT006_StripFieldOwnerPlainAssign.cev", new ExpectedDiagnostic("LT006", 31));
 	}
 
 	[Fact]
@@ -96,7 +96,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 		// Правило: нельзя переназначать уже инициализированную нелокальную ссылку.
 		// FIXME: может быть зелёным не сразу — зависит от текущей зрелости LifeTimesAnalyzer.
 		TestAssertions.AssertCompilationFails(
-			_compiler, "LifetimeAnalyzerNegative", "LT008_ReassignInitializedClassField.cev", "LT008");
+			_compiler, "LifetimeAnalyzerNegative", "LT008_ReassignInitializedClassField.cev", new ExpectedDiagnostic("LT008", 34));
 	}
 
 	[Fact]
@@ -104,7 +104,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 	{
 		// Правило 7: владеющую ссылку с локальным алиасом нельзя передавать как владение.
 		TestAssertions.AssertCompilationFails(
-			_compiler, "LifetimeAnalyzerNegative", "LT010_AliasedRefPassedAsOwner.cev", "LT010");
+			_compiler, "LifetimeAnalyzerNegative", "LT010_AliasedRefPassedAsOwner.cev", new ExpectedDiagnostic("LT010", 26));
 	}
 
 	[Fact]
@@ -112,7 +112,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 	{
 		// Правило 7: владеющую ссылку с алиасом в ref-поле класса нельзя передавать как владение.
 		TestAssertions.AssertCompilationFails(
-			_compiler, "LifetimeAnalyzerNegative", "LT010_AliasedFieldRefPassedAsOwner.cev", "LT010");
+			_compiler, "LifetimeAnalyzerNegative", "LT010_AliasedFieldRefPassedAsOwner.cev", new ExpectedDiagnostic("LT010", 38));
 	}
 
 	[Fact]
@@ -120,7 +120,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 	{
 		// Правило 6: деинициализация ('<-') в if-ветке распространяется на всё условие.
 		TestAssertions.AssertCompilationFails(
-			_compiler, "LifetimeAnalyzerNegative", "LT001_UseAfterExchangeAcrossBranches.cev", "LT001");
+			_compiler, "LifetimeAnalyzerNegative", "LT001_UseAfterExchangeAcrossBranches.cev", new ExpectedDiagnostic("LT001", 61));
 	}
 
 	[Fact]
@@ -129,7 +129,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 		// Правило 6: переназначение в else-ветке не «оживляет» переменную,
 		// деинициализированную в if-ветке (двойной перенос владения запрещён).
 		TestAssertions.AssertCompilationFails(
-			_compiler, "LifetimeAnalyzerNegative", "LT001_DoubleMoveAfterBranchMerge.cev", "LT001");
+			_compiler, "LifetimeAnalyzerNegative", "LT001_DoubleMoveAfterBranchMerge.cev", new ExpectedDiagnostic("LT001", 51));
 	}
 
 	[Fact]
@@ -138,7 +138,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 		// Правило 8: ref-параметр живёт «бесконечно долго», как и его поля;
 		// локальный владелец живёт короче и не может туда попасть.
 		TestAssertions.AssertCompilationFails(
-			_compiler, "LifetimeAnalyzerNegative", "LT002_OwnerIntoRefbParamField.cev", "LT002");
+			_compiler, "LifetimeAnalyzerNegative", "LT002_OwnerIntoRefbParamField.cev", new ExpectedDiagnostic("LT002", 29));
 	}
 
 	[Fact]
@@ -147,7 +147,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 		// Правило 4: лайфтайм поля = лайфтайм объекта; объект внутреннего блока
 		// не может попасть в ref-поле объекта из внешнего блока.
 		TestAssertions.AssertCompilationFails(
-			_compiler, "LifetimeAnalyzerNegative", "LT002_InnerOwnerIntoBorrowField.cev", "LT002");
+			_compiler, "LifetimeAnalyzerNegative", "LT002_InnerOwnerIntoBorrowField.cev", new ExpectedDiagnostic("LT002", 36));
 	}
 
 	[Fact]
@@ -155,7 +155,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 	{
 		// Правило 2: заимствованную (ref) ссылку нельзя передавать во владеющий (refo) параметр.
 		TestAssertions.AssertCompilationFails(
-			_compiler, "LifetimeAnalyzerNegative", "LT003_RefbParamIntoOwnerParam.cev", "LT003");
+			_compiler, "LifetimeAnalyzerNegative", "LT003_RefbParamIntoOwnerParam.cev", new ExpectedDiagnostic("LT003", 21));
 	}
 
 	[Fact]
@@ -164,7 +164,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 		// Правило: владеющую (refo) ссылку с поля класса можно снять только через '<-',
 		// но не передачей поля во владеющий параметр.
 		TestAssertions.AssertCompilationFails(
-			_compiler, "LifetimeAnalyzerNegative", "LT006_OwnerFieldIntoOwnerParam.cev", "LT006");
+			_compiler, "LifetimeAnalyzerNegative", "LT006_OwnerFieldIntoOwnerParam.cev", new ExpectedDiagnostic("LT006", 42));
 	}
 
 	[Fact]
@@ -173,7 +173,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 		// Правило: получатель, рождённый во внутреннем блоке, живёт короче объекта,
 		// с поля которого снимается ссылка через '<-' => LT007.
 		TestAssertions.AssertCompilationFails(
-			_compiler, "LifetimeAnalyzerNegative", "LT007_ExchangeStripShorterReceiver.cev", "LT007");
+			_compiler, "LifetimeAnalyzerNegative", "LT007_ExchangeStripShorterReceiver.cev", new ExpectedDiagnostic("LT007", 47));
 	}
 
 	[Fact]
@@ -181,7 +181,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 	{
 		// Правило: анонимный 'new' можно присваивать только во владеющую (refo) ссылку.
 		TestAssertions.AssertCompilationFails(
-			_compiler, "LifetimeAnalyzerNegative", "LT009_AnonymousNewIntoBorrow.cev", "LT009");
+			_compiler, "LifetimeAnalyzerNegative", "LT009_AnonymousNewIntoBorrow.cev", new ExpectedDiagnostic("LT009", 33));
 	}
 
 	[Fact]
@@ -190,7 +190,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 		// Правило 7: владеющую ссылку с алиасом (задаваемым через ref-поле класса)
 		// нельзя передавать как владение.
 		TestAssertions.AssertCompilationFails(
-			_compiler, "LifetimeAnalyzerNegative", "LT010_MoveAfterRefbFieldAlias.cev", "LT010");
+			_compiler, "LifetimeAnalyzerNegative", "LT010_MoveAfterRefbFieldAlias.cev", new ExpectedDiagnostic("LT010", 41));
 	}
 
 	[Fact]
@@ -199,7 +199,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 		// Связь 'b ~ this': receiver живёт во внешнем блоке, значение — во внутреннем.
 		// Значение живёт короче объекта, в чьё поле оно попадёт => LT002 на стороне вызова.
 		TestAssertions.AssertCompilationFails(
-			_compiler, "LifetimeAnalyzerNegative", "LT002_LifetimesThisArgShorterThanReceiver.cev", "LT002");
+			_compiler, "LifetimeAnalyzerNegative", "LT002_LifetimesThisArgShorterThanReceiver.cev", new ExpectedDiagnostic("LT002", 38));
 	}
 
 	[Fact]
@@ -208,7 +208,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 		// Связь 'source ~ return': получатель результата живёт дольше источника
 		// из внутреннего блока => LT002 на стороне вызова.
 		TestAssertions.AssertCompilationFails(
-			_compiler, "LifetimeAnalyzerNegative", "LT002_LifetimesReturnArgShorterThanReceiver.cev", "LT002");
+			_compiler, "LifetimeAnalyzerNegative", "LT002_LifetimesReturnArgShorterThanReceiver.cev", new ExpectedDiagnostic("LT002", 29));
 	}
 
 	[Fact]
@@ -217,7 +217,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 		// Та же проверка '~ return', но для owner-refo (refo) аргумента:
 		// результат нельзя сохранять в более долгоживущую ссылку => LT002.
 		TestAssertions.AssertCompilationFails(
-			_compiler, "LifetimeAnalyzerNegative", "LT002_LifetimesReturnOwnerArgShorterThanReceiver.cev", "LT002");
+			_compiler, "LifetimeAnalyzerNegative", "LT002_LifetimesReturnOwnerArgShorterThanReceiver.cev", new ExpectedDiagnostic("LT002", 30));
 	}
 
 	[Fact]
@@ -226,7 +226,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 		// Пустая секция lifetimes () отключает автогенерацию 'data ~ this' для
 		// конструктора: без связи owner-аргумент нельзя положить в поле this (LT002).
 		TestAssertions.AssertCompilationFails(
-			_compiler, "LifetimeAnalyzerNegative", "LT002_CtorEmptyLifetimesOwnerArgInField.cev", "LT002");
+			_compiler, "LifetimeAnalyzerNegative", "LT002_CtorEmptyLifetimesOwnerArgInField.cev", new ExpectedDiagnostic("LT002", 22));
 	}
 
 	[Fact]
@@ -235,7 +235,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 		// Связь 'data ~ this' в конструкторе: this принадлежит переменной внешнего
 		// блока, значение создаётся во внутреннем и живёт короче => LT002.
 		TestAssertions.AssertCompilationFails(
-			_compiler, "LifetimeAnalyzerNegative", "LT002_CtorThisArgShorterThanReceiver.cev", "LT002");
+			_compiler, "LifetimeAnalyzerNegative", "LT002_CtorThisArgShorterThanReceiver.cev", new ExpectedDiagnostic("LT002", 31));
 	}
 
 	[Fact]
@@ -244,7 +244,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 		// Правило 7.6: возврат ref-поля (лайфтайм this) без связи 'return ~ this'
 		// дал бы результат, переживающий объект => LT005.
 		TestAssertions.AssertCompilationFails(
-			_compiler, "LifetimeAnalyzerNegative", "LT005_ReturnFieldBorrowWithoutReturnThis.cev", "LT005");
+			_compiler, "LifetimeAnalyzerNegative", "LT005_ReturnFieldBorrowWithoutReturnThis.cev", new ExpectedDiagnostic("LT005", 17));
 	}
 
 	[Fact]
@@ -254,7 +254,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 		// передавать такой владелец как владение в область с другим временем жизни
 		// нельзя (CheckLinkedVarsLifetimesError) => LT011.
 		TestAssertions.AssertCompilationFails(
-			_compiler, "LifetimeAnalyzerNegative", "LT011_PassLinkedOwnerAfterExchange.cev", "LT011");
+			_compiler, "LifetimeAnalyzerNegative", "LT011_PassLinkedOwnerAfterExchange.cev", new ExpectedDiagnostic("LT011", 41));
 	}
 
 	[Fact]
@@ -262,7 +262,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 	{
 		// Возвращаемый владелец связан через LinkVars с получателем '<-' => LT012.
 		TestAssertions.AssertCompilationFails(
-			_compiler, "LifetimeAnalyzerNegative", "LT012_ReturnLinkedObjAfterExchange.cev", "LT012");
+			_compiler, "LifetimeAnalyzerNegative", "LT012_ReturnLinkedObjAfterExchange.cev", new ExpectedDiagnostic("LT012", 35));
 	}
 
 	[Fact]
@@ -272,7 +272,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 		// алиасом obj (цепочка SetAliase поднимается по Parent); лайфтайм параметра
 		// короче return => возвращать obj нельзя (LT013).
 		TestAssertions.AssertCompilationFails(
-			_compiler, "LifetimeAnalyzerNegative", "LT013_ReturnObjWithUnlinkedBorrowFieldAlias.cev", "LT013");
+			_compiler, "LifetimeAnalyzerNegative", "LT013_ReturnObjWithUnlinkedBorrowFieldAlias.cev", new ExpectedDiagnostic("LT013", 36));
 	}
 
 	[Fact]
@@ -281,7 +281,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 		// ref-параметр метода (без lifetimes-связки с this) имеет «неизвестный»/внешний лайфтайм и
 		// не может быть сохранён в ref-поле объекта: время жизни аргумента может оказаться короче this.
 		TestAssertions.AssertCompilationFails(_compiler, "LifetimeAnalyzerNegative",
-			"LT002_WorkerSetNewInnerWrapper_BorrowArg.cev", "LT002");
+			"LT002_WorkerSetNewInnerWrapper_BorrowArg.cev", new ExpectedDiagnostic("LT002", 33));
 	}
 
 	[Fact]
@@ -290,7 +290,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 		// Для own/refo-аргумента задана связка content ~ this, но владение не передано в this:
 		// аргумент не сохранён в поле/не связан с объектом, поэтому требование передачи лайфтайма не выполнено.
 		TestAssertions.AssertCompilationFails(_compiler, "LifetimeAnalyzerNegative",
-			"LT016_WorkerSetNewInnerWrapperRefo_MissingThisLink.cev", "LT016");
+			"LT016_WorkerSetNewInnerWrapperRefo_MissingThisLink.cev", new ExpectedDiagnostic("LT016", 31));
 	}
 
 	[Fact]
@@ -299,7 +299,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 		// ref-параметр метода без lifetimes не связан с this; сохранение его owner-поля (OwnWrapper)
 		// в ref-поле объекта недопустимо: источник может жить меньше получателя.
 		TestAssertions.AssertCompilationFails(_compiler, "LifetimeAnalyzerNegative",
-			"LT002_WorkerSetNewInnerWrapper_OwnWrapperField.cev", "LT002");
+			"LT002_WorkerSetNewInnerWrapper_OwnWrapperField.cev", new ExpectedDiagnostic("LT002", 49));
 	}
 
 	[Fact]
@@ -308,7 +308,18 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 		// ref-параметр метода без lifetimes не связан с this; сохранение его ref-поля (BorrowWrapper)
 		// в ref-поле объекта недопустимо: источник может жить меньше получателя.
 		TestAssertions.AssertCompilationFails(_compiler, "LifetimeAnalyzerNegative",
-			"LT002_WorkerSetNewInnerWrapperByBorrow_BorrowField.cev", "LT002");
+			"LT002_WorkerSetNewInnerWrapperByBorrow_BorrowField.cev", new ExpectedDiagnostic("LT002", 49));
+	}
+
+	[Fact]
+	public void ReturnLocalRef_And_MissingOwnershipTransfer_FailsWithLT002_LT016()
+	{
+		// Две независимые ошибки в одном файле: возврат ссылки на локальное значение (LT002)
+		// и невыполненное требование передачи владения own-аргумента с lifetime-связкой (LT016).
+		TestAssertions.AssertCompilationFails(_compiler, "LifetimeAnalyzerNegative",
+			"LT002_LT016_ReturnLocalAndMissingOwnershipTransfer.cev",
+			new ExpectedDiagnostic("LT002", 36),
+			new ExpectedDiagnostic("LT016", 39));
 	}
 
 	public void Dispose()

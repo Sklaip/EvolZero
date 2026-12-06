@@ -54,12 +54,9 @@ public static class TestAssertions
 		string sourceFile,
 		params string[] expectedErrorCodes)
 	{
-		var ex = Assert.Throws<CompilationFailedException>(
-			() => compiler.Compile(groupFolder, new[] { sourceFile }));
+		var ex = AssertCompilationFailed(compiler, groupFolder, sourceFile);
 
-		Assert.False(File.Exists(ex.OutputPath), "При ошибке компиляции не должен создаваться exe.");
-
-		var actualCodes = ExtractErrorCodes(ex.Message);
+		var actualCodes = ExtractDiagnostics(ex.Message).Select(x => x.Code).ToArray();
 		Assert.True(expectedErrorCodes.SequenceEqual(actualCodes),
 			"Набор ошибок компиляции не совпал с ожидаемым.\n" +
 			$"Ожидалось: [{string.Join(", ", expectedErrorCodes)}]\n" +
@@ -68,17 +65,52 @@ public static class TestAssertions
 		return ex;
 	}
 
+	public static CompilationFailedException AssertCompilationFails(
+		CompilerRunner compiler,
+		string groupFolder,
+		string sourceFile,
+		params ExpectedDiagnostic[] expectedDiagnostics)
+	{
+		var ex = AssertCompilationFailed(compiler, groupFolder, sourceFile);
+
+		var actual = ExtractDiagnostics(ex.Message);
+		Assert.True(expectedDiagnostics.SequenceEqual(actual),
+			"Диагностики компиляции не совпали с ожидаемыми.\n" +
+			$"Ожидалось: [{string.Join(", ", expectedDiagnostics.Select(x => x.ToString()))}]\n" +
+			$"Получено:  [{string.Join(", ", actual.Select(x => x.ToString()))}]\n\n" +
+			ex.Message);
+
+		return ex;
+	}
+
+	private static CompilationFailedException AssertCompilationFailed(
+		CompilerRunner compiler,
+		string groupFolder,
+		string sourceFile)
+	{
+		var ex = Assert.Throws<CompilationFailedException>(
+			() => compiler.Compile(groupFolder, new[] { sourceFile }));
+
+		Assert.False(File.Exists(ex.OutputPath), "При ошибке компиляции не должен создаваться exe.");
+		return ex;
+	}
+
 	/// <summary>
-	/// Извлекает коды всех ошибок из сообщения компилятора в порядке их появления.
+	/// Извлекает диагностики из сообщения компилятора в порядке их появления.
 	/// Матч идёт только по заголовочным строкам вида "[файл](строка,кол): error КОД [Слой]:",
 	/// поэтому комментарии в коде вида "// LT001" и сниппеты исходников не учитываются.
 	/// </summary>
-	private static string[] ExtractErrorCodes(string compilerOutput)
+	private static ExpectedDiagnostic[] ExtractDiagnostics(string compilerOutput)
 	{
-		const string pattern = @"^\[[^\]]*\]\(\d+,\d+\): error (?<code>[A-Za-z0-9_]+) \[[^\]]+\]:";
+		const string pattern = @"^\[[^\]]*\]\((?<line>\d+),\d+\): error (?<code>[A-Za-z0-9_]+) \[[^\]]+\]:";
 
 		return Regex.Matches(compilerOutput, pattern, RegexOptions.Multiline)
-			.Select(x => x.Groups["code"].Value)
+			.Select(x => new ExpectedDiagnostic(x.Groups["code"].Value, int.Parse(x.Groups["line"].Value)))
 			.ToArray();
 	}
+}
+
+public readonly record struct ExpectedDiagnostic(string Code, int Line)
+{
+	public override string ToString() => $"{Code}@L{Line}";
 }

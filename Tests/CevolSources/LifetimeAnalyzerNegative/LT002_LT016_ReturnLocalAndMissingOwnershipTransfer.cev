@@ -1,0 +1,48 @@
+namespace Program;
+
+extern infargs int printf(ref byte ptr);
+
+class Strct
+{
+	public ref int BorrowInt;
+
+	public ctor(ref int borrowInt) lifetimes(borrowInt ~ this)
+	{
+		ref BorrowInt = borrowInt;
+	}
+}
+
+class StubForMethods
+{
+	public int xer = 0;
+	public ctor()
+	{
+
+	}
+
+	public refo Strct TookStrctToReturn(refo Strct content) lifetimes(content ~ return)
+	{
+		return refo content;
+	}
+
+	public refo Strct TookStrctToReturnForWrong(refo Strct content)
+	{
+		return refo content;
+	}
+
+	public refo Strct CheckReturnRequirement(refo Strct content)
+	{
+		int num = 5;
+		return new Strct(loc num); //LT002
+	}
+
+	public void CheckReturnRequirement2(refo Strct content) lifetimes(content ~ return) //LT016
+	{
+
+	}
+}
+
+int main()
+{
+	return 0;
+}
