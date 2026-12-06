@@ -275,6 +275,42 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 			_compiler, "LifetimeAnalyzerNegative", "LT013_ReturnObjWithUnlinkedBorrowFieldAlias.cev", "LT013");
 	}
 
+	[Fact]
+	public void WorkerSetNewInnerWrapper_BorrowArg_FailsWithLT002()
+	{
+		// ref-параметр метода (без lifetimes-связки с this) имеет «неизвестный»/внешний лайфтайм и
+		// не может быть сохранён в ref-поле объекта: время жизни аргумента может оказаться короче this.
+		TestAssertions.AssertCompilationFails(_compiler, "LifetimeAnalyzerNegative",
+			"LT002_WorkerSetNewInnerWrapper_BorrowArg.cev", "LT002");
+	}
+
+	[Fact]
+	public void WorkerSetNewInnerWrapperRefo_MissingThisLink_FailsWithLT016()
+	{
+		// Для own/refo-аргумента задана связка content ~ this, но владение не передано в this:
+		// аргумент не сохранён в поле/не связан с объектом, поэтому требование передачи лайфтайма не выполнено.
+		TestAssertions.AssertCompilationFails(_compiler, "LifetimeAnalyzerNegative",
+			"LT016_WorkerSetNewInnerWrapperRefo_MissingThisLink.cev", "LT016");
+	}
+
+	[Fact]
+	public void WorkerSetNewInnerWrapper_OwnWrapperField_FailsWithLT002()
+	{
+		// ref-параметр метода без lifetimes не связан с this; сохранение его owner-поля (OwnWrapper)
+		// в ref-поле объекта недопустимо: источник может жить меньше получателя.
+		TestAssertions.AssertCompilationFails(_compiler, "LifetimeAnalyzerNegative",
+			"LT002_WorkerSetNewInnerWrapper_OwnWrapperField.cev", "LT002");
+	}
+
+	[Fact]
+	public void WorkerSetNewInnerWrapperByBorrow_BorrowField_FailsWithLT002()
+	{
+		// ref-параметр метода без lifetimes не связан с this; сохранение его ref-поля (BorrowWrapper)
+		// в ref-поле объекта недопустимо: источник может жить меньше получателя.
+		TestAssertions.AssertCompilationFails(_compiler, "LifetimeAnalyzerNegative",
+			"LT002_WorkerSetNewInnerWrapperByBorrow_BorrowField.cev", "LT002");
+	}
+
 	public void Dispose()
 	{
 		_compiler.Dispose();
