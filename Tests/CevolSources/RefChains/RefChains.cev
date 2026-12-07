@@ -26,7 +26,7 @@ class Middle
 		ref Child = child;
 	}
 
-	public ref Inner GetChild() lifetimes (return >= this)
+	public ref Inner GetChild() lifetimes (this >= return)
 	{
 		return ref Child;
 	}

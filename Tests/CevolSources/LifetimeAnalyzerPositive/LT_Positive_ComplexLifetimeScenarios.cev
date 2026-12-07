@@ -20,7 +20,7 @@ class IntWrapper
 		ref BorrowInt = borrowInt;
 	}
 
-	public ref int GetBorrowInt() lifetimes(return >= this)
+	public ref int GetBorrowInt() lifetimes(this >= return)
 	{
 		return ref BorrowInt;
 	}
@@ -71,7 +71,7 @@ class DoubleIntWrapperBuilder
 		ref BorrowInt = borrowInt;
 	}
 
-	public refo DoubleIntWrapper Build() lifetimes(return >= this) // здесь reutrn этой функции по времени жизни должен быть меньше или равен this
+	public refo DoubleIntWrapper Build() lifetimes(this >= return) // здесь return этой функции по времени жизни должен быть меньше или равен this
 	{
 		return new DoubleIntWrapper(new IntWrapper(ref BorrowInt)); 
 	}
@@ -133,7 +133,7 @@ class Worker
 		return refo content;
 	}
 
-	public ref IntWrapper GetInnerWrapper() lifetimes(return >= this)
+	public ref IntWrapper GetInnerWrapper() lifetimes(this >= return)
 	{
 		return ref InnerWrapper;
 	}

@@ -13,7 +13,7 @@ class IntWrapper
 		ref BorrowInt = borrowInt;
 	}
 
-	public ref int GetBorrowInt() lifetimes(return >= this)
+	public ref int GetBorrowInt() lifetimes(this >= return)
 	{
 		return ref BorrowInt;
 	}

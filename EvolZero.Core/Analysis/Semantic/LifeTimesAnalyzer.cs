@@ -1,8 +1,6 @@
 ﻿using EvolZero.Core.LogicModels.Expressions;
 using EvolZero.Core.LogicModels.Statements;
 using EvolZero.Core.MemebersModels;
-using EvolZero.Core.Tools;
-using System.Reflection;
 
 namespace EvolZero.Core.Analysis.Semantic
 {
@@ -1241,10 +1239,10 @@ namespace EvolZero.Core.Analysis.Semantic
 		private Lifetime DefineReturnLifetime(LifetimeDecl[] lifetimes)
 		{
 			if (lifetimes.Any(x => x.LeftKey.KeyType == LifetimeDecl.KeyType.Return && x.RightKey.KeyType == LifetimeDecl.KeyType.This))
-				return Lifetime.ForThis();
+				return Lifetime.ForOuterArea();
 
 			if (lifetimes.Any(x => x.LeftKey.KeyType == LifetimeDecl.KeyType.This && x.RightKey.KeyType == LifetimeDecl.KeyType.Return))
-				return Lifetime.ForOuterArea();
+				return Lifetime.ForThis();
 
 			return Lifetime.ForReturn();
 		}

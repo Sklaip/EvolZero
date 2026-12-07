@@ -38,7 +38,7 @@ class Provider
 		ref ServiveConnect = serviceConnect;
 	}
 
-	public ref int SetServiveConnect(int type) lifetimes (return >= this)
+	public ref int SetServiveConnect(int type) lifetimes (this >= return)
 	{
 		ServiveConnect.ConnType = type;
 		Count = type + 11;
