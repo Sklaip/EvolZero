@@ -1,0 +1,89 @@
+namespace Program;
+
+extern infargs int printf(ref byte ptr);
+
+class IntWrapper
+{
+	public ref int BorrowInt;
+	public int Id;
+
+	public ctor(ref int borrowInt, int id) lifetimes(borrowInt ~ this)
+	{
+		Id = id;
+		ref BorrowInt = borrowInt;
+	}
+
+	public ctor(ref int borrowInt) lifetimes(borrowInt ~ this)
+	{
+		Id = borrowInt;
+		ref BorrowInt = borrowInt;
+	}
+
+	public ref int GetBorrowInt() lifetimes(return ~ this)
+	{
+		return ref BorrowInt;
+	}
+
+	public dtor()
+	{
+		int value = BorrowInt;
+		printf(ref "[dtor] IntWrapper(BorrowInt=%d, Id=%d)\n", value, Id);
+	}
+}
+
+class DoubleIntWrapper
+{
+	public refo IntWrapper OwnWrapper;
+	public ref IntWrapper BorrowWrapper;
+	public ref int BorrowWrapperValue;
+
+	public ctor(refo IntWrapper ownWrapper, ref IntWrapper borrowWrapper) lifetimes(ownWrapper ~ this, borrowWrapper ~ this)
+	{
+		ref BorrowWrapperValue = ownWrapper.GetBorrowInt();
+		ref BorrowWrapper = borrowWrapper;
+
+		refo OwnWrapper = ownWrapper;
+		ref BorrowWrapperValue = OwnWrapper.GetBorrowInt();
+	}
+
+	public ctor(refo IntWrapper ownWrapper) lifetimes(ownWrapper ~ this)
+	{
+		refo OwnWrapper = ownWrapper;
+		ref BorrowWrapper = OwnWrapper;
+
+		ref BorrowWrapperValue = BorrowWrapper.GetBorrowInt();
+	}
+
+	public dtor()
+	{
+		int value = BorrowWrapperValue;
+		printf(ref "[dtor] DoubleIntWrapper(%d)\n", value);
+	}
+}
+
+class Worker
+{
+	public int xer = 0;
+	public ref IntWrapper InnerWrapper;
+
+	public ctor(ref IntWrapper innerWrapper) lifetimes(innerWrapper ~ this)
+	{
+		ref InnerWrapper = innerWrapper;
+	}
+
+	public refo DoubleIntWrapper ReturnDoubleWrapperCapturingFieldBorrow()
+	{
+		return new DoubleIntWrapper(new IntWrapper(loc xer)); // LT002
+	}
+
+	public dtor()
+	{
+		int value = InnerWrapper.GetBorrowInt();
+		printf(ref "[dtor] Worker(Inner=%d)\n", value);
+	}
+}
+
+int main()
+{
+	return 0;
+}

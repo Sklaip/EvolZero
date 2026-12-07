@@ -322,6 +322,40 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 			new ExpectedDiagnostic("LT016", 39));
 	}
 
+	[Fact]
+	public void AssignBorrowParamToForeignWrapperField_FailsWithLT002()
+	{
+		// ref-параметр метода без lifetime-связки с this не может быть сохранён в ref-поле чужого объекта.
+		TestAssertions.AssertCompilationFails(_compiler, "LifetimeAnalyzerNegative",
+			"LT002_AssignBorrowParamToForeignObjectField.cev", new ExpectedDiagnostic("LT002", 76));
+	}
+
+	[Fact]
+	public void ReturnBorrowedDoubleWrapperParam_FailsWithLT005()
+	{
+		// Возврат заимствованного ref-параметра как ref-результата запрещён (ForReturn).
+		TestAssertions.AssertCompilationFails(_compiler, "LifetimeAnalyzerNegative",
+			"LT005_ReturnBorrowParamAsRef.cev", new ExpectedDiagnostic("LT005", 76));
+	}
+
+	[Fact]
+	public void ReturnDoubleWrapperCapturingFieldBorrow_FailsWithLT002()
+	{
+		// Конструктор DoubleIntWrapper требует borrow-аргумент с lifetime ~ this; borrow от поля (loc xer)
+		// не удовлетворяет требованию времени жизни для возвращаемого объекта.
+		TestAssertions.AssertCompilationFails(_compiler, "LifetimeAnalyzerNegative",
+			"LT002_ReturnDoubleWrapperCapturingFieldBorrow.cev", new ExpectedDiagnostic("LT002", 76));
+	}
+
+	[Fact]
+	public void ReturnDoubleWrapperCapturingBorrowParam_FailsWithLT002()
+	{
+		// Borrow-параметр метода не может быть передан как аргумент с требуемым lifetime ~ this
+		// для конструируемого/возвращаемого объекта.
+		TestAssertions.AssertCompilationFails(_compiler, "LifetimeAnalyzerNegative",
+			"LT002_ReturnDoubleWrapperCapturingBorrowParam.cev", new ExpectedDiagnostic("LT002", 76));
+	}
+
 	public void Dispose()
 	{
 		_compiler.Dispose();
