@@ -12,9 +12,9 @@ class Structure
 	}
 }
 
-// Связь 'source ~ return' разрешает возвращать заимствованную ссылку:
+// Связь 'source >= return' разрешает возвращать заимствованную ссылку:
 // лайфтайм источника приравнен к лайфтайму возвращаемого значения (правило 7.5).
-ref Structure ReturnRefb(ref Structure source) lifetimes (source ~ return)
+ref Structure ReturnRefb(ref Structure source) lifetimes (source >= return)
 {
 	return ref source;
 }

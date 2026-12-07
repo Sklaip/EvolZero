@@ -11,7 +11,7 @@ class Cell
 		Value = value;
 	}
 
-	public ref int GetRef() lifetimes (return ~ this)
+	public ref int GetRef() lifetimes (return >= this)
 	{
 		return loc Value;
 	}

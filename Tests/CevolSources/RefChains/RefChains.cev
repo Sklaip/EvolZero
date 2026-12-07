@@ -21,12 +21,12 @@ class Middle
 {
 	public ref Inner Child;
 
-	public ctor(ref Inner child) lifetimes (child ~ this)
+	public ctor(ref Inner child) lifetimes (child >= this)
 	{
 		ref Child = child;
 	}
 
-	public ref Inner GetChild() lifetimes (return ~ this)
+	public ref Inner GetChild() lifetimes (return >= this)
 	{
 		return ref Child;
 	}
@@ -36,7 +36,7 @@ class Outer
 {
 	public ref Middle Mid;
 
-	public ctor(ref Middle mid) lifetimes (mid ~ this)
+	public ctor(ref Middle mid) lifetimes (mid >= this)
 	{
 		ref Mid = mid;
 	}

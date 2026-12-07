@@ -160,15 +160,15 @@ public sealed class LifetimeAnalyzerPositiveTests : IDisposable
 	[Fact]
 	public void LifetimesOwnerArgInCtor_AutoAndExplicitThisLink_PrintsValues()
 	{
-		// Автогенерация 'data ~ this' для конструктора без секции lifetimes (правило для
-		// ctor) и явная связь 'data ~ this': владелец/заимствование из внешнего блока
+		// Автогенерация 'data >= this' для конструктора без секции lifetimes (правило для
+		// ctor) и явная связь 'data >= this': владелец/заимствование из внешнего блока
 		// может лечь в поле this; алиас-поле пишет обратно в исходный объект.
 		string exePath = _compiler.Compile("LifetimeAnalyzerPositive", ["LT_Positive_LifetimesOwnerArgInCtor.cev"]);
 
 		TestAssertions.AssertOutputLines(exePath, _compiler.WorkDir, new[]
 		{
 			"11", // holder.Data.Num после автогенерированной связи
-			"22", // bh.Num() после явной связи data ~ this
+			"22", // bh.Num() после явной связи data >= this
 			"33", // запись через алиас-поле BorrowData видна источнику
 		});
 	}
@@ -176,14 +176,14 @@ public sealed class LifetimeAnalyzerPositiveTests : IDisposable
 	[Fact]
 	public void LifetimesBorrowArgThisInField_BorrowArgWithThisLink_PrintsValues()
 	{
-		// Связь 'b ~ this' приравнивает лайфтайм ref-параметра к this, иначе
+		// Связь 'b >= this' приравнивает лайфтайм ref-параметра к this, иначе
 		// ref-аргумент жил бы «бесконечно долго» и поле его принять не могло (LT002).
 		// Поле — алиас источника, деструктор источника срабатывает в конце main.
 		string exePath = _compiler.Compile("LifetimeAnalyzerPositive", ["LT_Positive_LifetimesBorrowArgThisInField.cev"]);
 
 		TestAssertions.AssertOutputLines(exePath, _compiler.WorkDir, new[]
 		{
-			"7", // box.Num() после вызова Put с 'b ~ this'
+			"7", // box.Num() после вызова Put с 'b >= this'
 			"8", // запись через алиас-поле Data видна источнику
 			"Structure dtor: 8", // владелец source удалён первым (обратный порядок локальных)
 			"Structure dtor: 1", // base-значение удалено после box, чтобы ref-поле box.Data оставалось валидным
@@ -193,7 +193,7 @@ public sealed class LifetimeAnalyzerPositiveTests : IDisposable
 	[Fact]
 	public void LifetimesReturnThisField_ReturnThisLink_PrintsValues()
 	{
-		// Связь 'return ~ this' приравнивает лайфтайм возвращаемого значения к this:
+		// Связь 'return >= this' приравнивает лайфтайм возвращаемого значения к this:
 		// ref-поле можно вернуть (правило 7.6), результат — алиас поля.
 		string exePath = _compiler.Compile("LifetimeAnalyzerPositive", ["LT_Positive_LifetimesReturnThisField.cev"]);
 
@@ -207,7 +207,7 @@ public sealed class LifetimeAnalyzerPositiveTests : IDisposable
 	[Fact]
 	public void LifetimesReturnArgSameScope_ReturnLink_PrintsValues()
 	{
-		// Связь 'source ~ return' (правило 7.5) разрешает возвращать заимствованную
+		// Связь 'source >= return' (правило 7.5) разрешает возвращать заимствованную
 		// ссылку: лайфтайм источника приравнен к лайфтайму возвращаемого значения.
 		string exePath = _compiler.Compile("LifetimeAnalyzerPositive", ["LT_Positive_LifetimesReturnArgSameScope.cev"]);
 
@@ -221,7 +221,7 @@ public sealed class LifetimeAnalyzerPositiveTests : IDisposable
 	[Fact]
 	public void LifetimesReturnArgWithBorrowFieldAlias_ReturnLink_PrintsValues()
 	{
-		// 'structureOne ~ return' приравнивает лайфтайм ref-аргумента к return:
+		// 'structureOne >= return' приравнивает лайфтайм ref-аргумента к return:
 		// аргумент можно положить в ref-поле возвращаемого объекта (алиас-цепочка
 		// поля не короче лайфтайма возвращаемого значения, LT013 не срабатывает).
 		string exePath = _compiler.Compile("LifetimeAnalyzerPositive", ["LT_Positive_LifetimesReturnArgWithBorrowFieldAlias.cev"]);
@@ -236,14 +236,14 @@ public sealed class LifetimeAnalyzerPositiveTests : IDisposable
 	[Fact]
 	public void LifetimesMultiLinks_MixedThisAndReturnLinks_PrintsValues()
 	{
-		// Несколько связей в одной секции: 'b ~ this' класть в поле, 'a ~ return'
+		// Несколько связей в одной секции: 'b >= this' класть в поле, 'a >= return'
 		// возвращать как ref — оба аргумента проходят свои проверки независимо.
 		string exePath = _compiler.Compile("LifetimeAnalyzerPositive", ["LT_Positive_LifetimesMultiLinks.cev"]);
 
 		TestAssertions.AssertOutputLines(exePath, _compiler.WorkDir, new[]
 		{
-			"1", // box.Pinned.Num — алиас one ('b ~ this')
-			"2", // returned.Num — алиас two ('a ~ return')
+			"1", // box.Pinned.Num — алиас one ('b >= this')
+			"2", // returned.Num — алиас two ('a >= return')
 		});
 	}
 

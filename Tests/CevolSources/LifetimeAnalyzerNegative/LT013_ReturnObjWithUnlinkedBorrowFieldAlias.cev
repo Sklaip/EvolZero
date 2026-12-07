@@ -15,7 +15,7 @@ class TestObj
 	public int ObjectNum;
 	public ref Structure BorrowData;
 
-	public ctor(int objectNum, ref Structure borrowData) lifetimes (borrowData ~ this)
+	public ctor(int objectNum, ref Structure borrowData) lifetimes (borrowData >= this)
 	{
 		ref BorrowData = borrowData;
 		ObjectNum = objectNum;

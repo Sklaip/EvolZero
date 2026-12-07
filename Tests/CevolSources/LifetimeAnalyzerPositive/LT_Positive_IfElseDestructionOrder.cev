@@ -25,7 +25,7 @@ class TestObj
 	public refo Structure Data;
 	public ref Structure BorrowData;
 
-	public ctor(refo Structure data, int objectNum) lifetimes (data ~ this)
+	public ctor(refo Structure data, int objectNum) lifetimes (data >= this)
 	{
 		refo Data = data;
 		ref BorrowData = Data;

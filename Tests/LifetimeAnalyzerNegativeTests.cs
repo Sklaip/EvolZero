@@ -196,7 +196,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 	[Fact]
 	public void LifetimesThisArgShorterThanReceiver_FailsWithLT002()
 	{
-		// Связь 'b ~ this': receiver живёт во внешнем блоке, значение — во внутреннем.
+		// Связь 'b >= this': receiver живёт во внешнем блоке, значение — во внутреннем.
 		// Значение живёт короче объекта, в чьё поле оно попадёт => LT002 на стороне вызова.
 		TestAssertions.AssertCompilationFails(
 			_compiler, "LifetimeAnalyzerNegative", "LT002_LifetimesThisArgShorterThanReceiver.cev", new ExpectedDiagnostic("LT002", 38));
@@ -205,7 +205,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 	[Fact]
 	public void LifetimesReturnArgShorterThanReceiver_FailsWithLT002()
 	{
-		// Связь 'source ~ return': получатель результата живёт дольше источника
+		// Связь 'source >= return': получатель результата живёт дольше источника
 		// из внутреннего блока => LT002 на стороне вызова.
 		TestAssertions.AssertCompilationFails(
 			_compiler, "LifetimeAnalyzerNegative", "LT002_LifetimesReturnArgShorterThanReceiver.cev", new ExpectedDiagnostic("LT002", 29));
@@ -214,7 +214,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 	[Fact]
 	public void LifetimesReturnOwnerArgShorterThanReceiver_FailsWithLT002()
 	{
-		// Та же проверка '~ return', но для owner-refo (refo) аргумента:
+		// Та же проверка '>= return', но для owner-refo (refo) аргумента:
 		// результат нельзя сохранять в более долгоживущую ссылку => LT002.
 		TestAssertions.AssertCompilationFails(
 			_compiler, "LifetimeAnalyzerNegative", "LT002_LifetimesReturnOwnerArgShorterThanReceiver.cev", new ExpectedDiagnostic("LT002", 30));
@@ -223,7 +223,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 	[Fact]
 	public void CtorEmptyLifetimesOwnerArgInField_FailsWithLT002()
 	{
-		// Пустая секция lifetimes () отключает автогенерацию 'data ~ this' для
+		// Пустая секция lifetimes () отключает автогенерацию 'data >= this' для
 		// конструктора: без связи owner-аргумент нельзя положить в поле this (LT002).
 		TestAssertions.AssertCompilationFails(
 			_compiler, "LifetimeAnalyzerNegative", "LT002_CtorEmptyLifetimesOwnerArgInField.cev", new ExpectedDiagnostic("LT002", 22));
@@ -232,7 +232,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 	[Fact]
 	public void CtorThisArgShorterThanReceiver_FailsWithLT002()
 	{
-		// Связь 'data ~ this' в конструкторе: this принадлежит переменной внешнего
+		// Связь 'data >= this' в конструкторе: this принадлежит переменной внешнего
 		// блока, значение создаётся во внутреннем и живёт короче => LT002.
 		TestAssertions.AssertCompilationFails(
 			_compiler, "LifetimeAnalyzerNegative", "LT002_CtorThisArgShorterThanReceiver.cev", new ExpectedDiagnostic("LT002", 31));
@@ -241,7 +241,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 	[Fact]
 	public void ReturnFieldBorrowWithoutReturnThis_FailsWithLT005()
 	{
-		// Правило 7.6: возврат ref-поля (лайфтайм this) без связи 'return ~ this'
+		// Правило 7.6: возврат ref-поля (лайфтайм this) без связи 'return >= this'
 		// дал бы результат, переживающий объект => LT005.
 		TestAssertions.AssertCompilationFails(
 			_compiler, "LifetimeAnalyzerNegative", "LT005_ReturnFieldBorrowWithoutReturnThis.cev", new ExpectedDiagnostic("LT005", 17));
@@ -287,7 +287,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 	[Fact]
 	public void WorkerSetNewInnerWrapperRefo_MissingThisLink_FailsWithLT016()
 	{
-		// Для own/refo-аргумента задана связка content ~ this, но владение не передано в this:
+		// Для own/refo-аргумента задана связка content >= this, но владение не передано в this:
 		// аргумент не сохранён в поле/не связан с объектом, поэтому требование передачи лайфтайма не выполнено.
 		TestAssertions.AssertCompilationFails(_compiler, "LifetimeAnalyzerNegative",
 			"LT016_WorkerSetNewInnerWrapperRefo_MissingThisLink.cev", new ExpectedDiagnostic("LT016", 31));
@@ -341,7 +341,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 	[Fact]
 	public void ReturnDoubleWrapperCapturingFieldBorrow_FailsWithLT002()
 	{
-		// Конструктор DoubleIntWrapper требует borrow-аргумент с lifetime ~ this; borrow от поля (loc xer)
+		// Конструктор DoubleIntWrapper требует borrow-аргумент с lifetime >= this; borrow от поля (loc xer)
 		// не удовлетворяет требованию времени жизни для возвращаемого объекта.
 		TestAssertions.AssertCompilationFails(_compiler, "LifetimeAnalyzerNegative",
 			"LT002_ReturnDoubleWrapperCapturingFieldBorrow.cev", new ExpectedDiagnostic("LT002", 76));
@@ -350,7 +350,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 	[Fact]
 	public void ReturnDoubleWrapperCapturingBorrowParam_FailsWithLT002()
 	{
-		// Borrow-параметр метода не может быть передан как аргумент с требуемым lifetime ~ this
+		// Borrow-параметр метода не может быть передан как аргумент с требуемым lifetime >= this
 		// для конструируемого/возвращаемого объекта.
 		TestAssertions.AssertCompilationFails(_compiler, "LifetimeAnalyzerNegative",
 			"LT002_ReturnDoubleWrapperCapturingBorrowParam.cev", new ExpectedDiagnostic("LT002", 76));

@@ -18,14 +18,14 @@ class TestObj
 	public refo Structure Data;
 	public ref Structure BorrowData;
 
-	public ctor(refo Structure data, int objectNum, ref Structure borrowData) lifetimes (data ~ this, borrowData ~ this)
+	public ctor(refo Structure data, int objectNum, ref Structure borrowData) lifetimes (data >= this, borrowData >= this)
 	{
 		refo Data = data;
 		ref BorrowData = borrowData;
 		ObjectNum = objectNum;
 	}
 
-	public ctor(int objectNum, ref Structure borrowData) lifetimes (borrowData ~ this)
+	public ctor(int objectNum, ref Structure borrowData) lifetimes (borrowData >= this)
 	{
 		refo Data = new Structure(300);
 		ref BorrowData = borrowData;

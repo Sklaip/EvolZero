@@ -15,7 +15,7 @@ class Holder
 	public refo Structure Data;
 
 	// Пустая секция lifetimes возвращает НЕ null, а пустой список (ParseLifetimesDecl),
-	// поэтому автогенерация 'data ~ this' для конструктора отключается (MembersTableBuilder).
+	// поэтому автогенерация 'data >= this' для конструктора отключается (MembersTableBuilder).
 	// Без связи лайфтайм аргумента короче this, и поле его принять не может.
 	public ctor(refo Structure data) lifetimes ()
 	{

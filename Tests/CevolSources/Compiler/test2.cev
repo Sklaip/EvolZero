@@ -33,12 +33,12 @@ class Provider
 	public bool Available;
 	public int Count;
 
-	public ctor(ref Connect serviceConnect) lifetimes (serviceConnect ~ this)
+	public ctor(ref Connect serviceConnect) lifetimes (serviceConnect >= this)
 	{
 		ref ServiveConnect = serviceConnect;
 	}
 
-	public ref int SetServiveConnect(int type) lifetimes (return ~ this)
+	public ref int SetServiveConnect(int type) lifetimes (return >= this)
 	{
 		ServiveConnect.ConnType = type;
 		Count = type + 11;

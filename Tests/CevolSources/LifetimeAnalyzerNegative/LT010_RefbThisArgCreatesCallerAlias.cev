@@ -22,12 +22,12 @@ class Box
 {
 	public ref Structure Data;
 
-	public ctor(ref Structure data) lifetimes (data ~ this)
+	public ctor(ref Structure data) lifetimes (data >= this)
 	{
 		ref Data = data;
 	}
 
-	public void Put(ref Structure b) lifetimes (b ~ this)
+	public void Put(ref Structure b) lifetimes (b >= this)
 	{
 		ref Data = b;
 	}

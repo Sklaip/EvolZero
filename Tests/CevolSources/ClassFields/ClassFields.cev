@@ -25,7 +25,7 @@ class Holder
 	public ref Conn Second;
 	public int Count;
 
-	public ctor(ref Conn first, ref Conn second) lifetimes(first ~ this, second ~ this)
+	public ctor(ref Conn first, ref Conn second) lifetimes(first >= this, second >= this)
 	{
 		ref First = first;
 		ref Second = second;

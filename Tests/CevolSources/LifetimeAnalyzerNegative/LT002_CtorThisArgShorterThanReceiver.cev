@@ -14,7 +14,7 @@ class Holder
 {
 	public refo Structure Data;
 
-	public ctor(refo Structure data) lifetimes (data ~ this)
+	public ctor(refo Structure data) lifetimes (data >= this)
 	{
 		refo Data = data;
 	}
@@ -22,7 +22,7 @@ class Holder
 
 int main()
 {
-	// Граница правила для '~ this' в конструкторе: receiver (this) принадлежит
+	// Граница правила для '>= this' в конструкторе: receiver (this) принадлежит
 	// переменной во внешнем блоке, а передаваемое значение создаётся во внутреннем. Значение живёт короче объекта, в чьё поле оно попадёт, => LT002.
 	refo Holder holder;
 	if (1 == 1)

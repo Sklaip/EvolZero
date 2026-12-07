@@ -1045,7 +1045,7 @@ namespace EvolZero.Core.Analysis
 
 			if (expr.ResultTypeSpec.Type != boolType && expr.ResultTypeSpec.Type is not IntegerTypeDesc)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "The '~' operator requires an integer or bool operand", CurrentPosition);
+				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "The '>=' operator requires an integer or bool operand", CurrentPosition);
 				return new StubForErrorExpression(CurrentPosition);
 			}
 

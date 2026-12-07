@@ -8,19 +8,19 @@ class IntWrapper
 	public ref int BorrowInt;
 	public int Id;
 
-	public ctor(ref int borrowInt, int id) lifetimes(borrowInt ~ this)
+	public ctor(ref int borrowInt, int id) lifetimes(borrowInt >= this)
 	{
 		Id = id;
 		ref BorrowInt = borrowInt;
 	}
 
-	public ctor(ref int borrowInt) lifetimes(borrowInt ~ this)
+	public ctor(ref int borrowInt) lifetimes(borrowInt >= this)
 	{
 		Id = borrowInt;
 		ref BorrowInt = borrowInt;
 	}
 
-	public ref int GetBorrowInt() lifetimes(return ~ this)
+	public ref int GetBorrowInt() lifetimes(return >= this)
 	{
 		return ref BorrowInt;
 	}
@@ -38,7 +38,7 @@ class DoubleIntWrapper
 	public ref IntWrapper BorrowWrapper;
 	public ref int BorrowWrapperValue;
 
-	public ctor(refo IntWrapper ownWrapper, ref IntWrapper borrowWrapper) lifetimes(ownWrapper ~ this, borrowWrapper ~ this)
+	public ctor(refo IntWrapper ownWrapper, ref IntWrapper borrowWrapper) lifetimes(ownWrapper >= this, borrowWrapper >= this)
 	{
 		ref BorrowWrapperValue = ownWrapper.GetBorrowInt();
 		ref BorrowWrapper = borrowWrapper;
@@ -47,7 +47,7 @@ class DoubleIntWrapper
 		ref BorrowWrapperValue = OwnWrapper.GetBorrowInt();		
 	}
 
-	public ctor(refo IntWrapper ownWrapper) lifetimes(ownWrapper ~ this)
+	public ctor(refo IntWrapper ownWrapper) lifetimes(ownWrapper >= this)
 	{
 		refo OwnWrapper = ownWrapper;
 		ref BorrowWrapper = OwnWrapper;
@@ -66,17 +66,17 @@ class DoubleIntWrapperBuilder
 {
 	public ref int BorrowInt;
 
-	public ctor(ref int borrowInt) lifetimes(borrowInt ~ this)
+	public ctor(ref int borrowInt) lifetimes(borrowInt >= this)
 	{
 		ref BorrowInt = borrowInt;
 	}
 
-	public refo DoubleIntWrapper Build() lifetimes(return ~ this) // здесь reutrn этой функции по времени жизни должен быть меньше или равен this
+	public refo DoubleIntWrapper Build() lifetimes(return >= this) // здесь reutrn этой функции по времени жизни должен быть меньше или равен this
 	{
 		return new DoubleIntWrapper(new IntWrapper(ref BorrowInt)); 
 	}
 
-	public refo DoubleIntWrapper Build(ref int num) lifetimes(num ~ return)
+	public refo DoubleIntWrapper Build(ref int num) lifetimes(num >= return)
 	{
 		return new DoubleIntWrapper(new IntWrapper(ref num));
 	}
@@ -118,12 +118,12 @@ class Worker
 	public int xer = 0;
 	public ref IntWrapper InnerWrapper;
 
-	public ctor(ref IntWrapper innerWrapper) lifetimes(innerWrapper ~ this)
+	public ctor(ref IntWrapper innerWrapper) lifetimes(innerWrapper >= this)
 	{
 		ref InnerWrapper = innerWrapper;
 	}
 
-	public refo IntWrapper TookIntWrapperToReturn(refo IntWrapper content) lifetimes(content ~ return)
+	public refo IntWrapper TookIntWrapperToReturn(refo IntWrapper content) lifetimes(content >= return)
 	{
 		return refo content;
 	}
@@ -133,22 +133,22 @@ class Worker
 		return refo content;
 	}
 
-	public ref IntWrapper GetInnerWrapper() lifetimes(return ~ this)
+	public ref IntWrapper GetInnerWrapper() lifetimes(return >= this)
 	{
 		return ref InnerWrapper;
 	}
 
-	public void SetNewInnerWrapper(ref DoubleIntWrapper content) lifetimes (content ~ this)
+	public void SetNewInnerWrapper(ref DoubleIntWrapper content) lifetimes (content >= this)
 	{
 		ref InnerWrapper = content.OwnWrapper;
 	}
 
-	public void SetNewInnerWrapperByBorrow(ref DoubleIntWrapper content) lifetimes (content ~ this)
+	public void SetNewInnerWrapperByBorrow(ref DoubleIntWrapper content) lifetimes (content >= this)
 	{
 		ref InnerWrapper = content.BorrowWrapper;
 	}
 
-	public ref int UnpackWrapper(ref DoubleIntWrapper doubleWrapper) lifetimes(doubleWrapper ~ this)
+	public ref int UnpackWrapper(ref DoubleIntWrapper doubleWrapper) lifetimes(doubleWrapper >= this)
 	{
 		return ref doubleWrapper.BorrowWrapper.GetBorrowInt();
 	}
@@ -186,7 +186,7 @@ void ConsumeIntWrapper(refo IntWrapper w)
 	printf(ref "ConsumeIntWrapper: %d\n", value);
 }
 
-void ConsumeLinkedPair(refo IntWrapperHolder holder, refo IntWrapper detached) //lifetimes(holder ~ detached)
+void ConsumeLinkedPair(refo IntWrapperHolder holder, refo IntWrapper detached) //lifetimes(holder >= detached)
 {
 	int dVal = detached.GetBorrowInt();
 	int cVal = holder.Content.GetBorrowInt();
@@ -295,7 +295,7 @@ void Test4_ExchangeAndJointTransfer()
 	int currentVal = holder.Content.GetBorrowInt();
 	printf(ref "After exchange: detached=%d, current=%d\n", detachedVal, currentVal);
 
-	// Уменьшаем время жизни сразу обоих связанных объектов через lifetimes(holder ~ detached)
+	// Уменьшаем время жизни сразу обоих связанных объектов через lifetimes(holder >= detached)
 	//TODO: потом сделать через вызов ConsumeLinkedPair(refo holder, refo detached);
 	int dVal = detached.GetBorrowInt();
 	int cVal = holder.Content.GetBorrowInt();

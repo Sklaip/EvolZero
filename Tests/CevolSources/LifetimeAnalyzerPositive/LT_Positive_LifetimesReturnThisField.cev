@@ -11,9 +11,9 @@ class Cell
 		Value = value;
 	}
 
-	// Без 'return ~ this' возврат ref-поля дал бы LT005 (поле живёт, пока жив this).
+	// Без 'return >= this' возврат ref-поля дал бы LT005 (поле живёт, пока жив this).
 	// Связь приравнивает лайфтайм возвращаемого значения к this.
-	public ref int GetRef() lifetimes (return ~ this)
+	public ref int GetRef() lifetimes (return >= this)
 	{
 		return loc Value;
 	}

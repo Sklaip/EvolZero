@@ -16,14 +16,14 @@ class Box
 {
 	public ref Structure Pinned;
 
-	public ctor(ref Structure pinned) lifetimes (pinned ~ this)
+	public ctor(ref Structure pinned) lifetimes (pinned >= this)
 	{
 		ref Pinned = pinned;
 	}
 
-	// Несколько связей в одной секции: 'b ~ this' разрешает класть b в поле,
-	// 'a ~ return' разрешает возвращать a как ref.
-	public ref Structure Pin(ref Structure b, ref Structure a) lifetimes (b ~ this, a ~ return)
+	// Несколько связей в одной секции: 'b >= this' разрешает класть b в поле,
+	// 'a >= return' разрешает возвращать a как ref.
+	public ref Structure Pin(ref Structure b, ref Structure a) lifetimes (b >= this, a >= return)
 	{
 		ref Pinned = b;
 		return ref a;
@@ -32,7 +32,7 @@ class Box
 
 int main()
 {
-	// Оба источника живут не короче box: вызов с '~ this'/'~ return' допустим.
+	// Оба источника живут не короче box: вызов с '>= this'/'>= return' допустим.
 	refo Structure zero = new Structure(0);
 	refo Structure one = new Structure(1);
 	refo Structure two = new Structure(2);
@@ -41,9 +41,9 @@ int main()
 
 	ref Structure returned = box.Pin(ref one, ref two);
 
-	// b ~ this: поле — алиас one.
+	// b >= this: поле — алиас one.
 	printf(ref "%d\n", box.Pinned.Num);
-	// a ~ return: результат — алиас two.
+	// a >= return: результат — алиас two.
 	printf(ref "%d\n", returned.Num);
 
 	return 0;

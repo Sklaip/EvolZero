@@ -1038,7 +1038,7 @@ namespace EvolZero.Core.Analysis.Semantic
 		private void CheckNecessaryOwnershipTransfer(Lifetime lifetimeToGiveAway, VarMeta variable, Expression expr)
 		{
 			// если эта переменная есть в _necessaryOwnershipTransfers, значит к ней есть требование по отдаче лайфтайма
-			// (например связка аргумента c return (arg1 ~ return)). Проверяем что лайфтайм в которое одтается владение соответствует требованию
+			// (например связка аргумента c return (arg1 >= return)). Проверяем что лайфтайм в которое одтается владение соответствует требованию
 			if (_necessaryOwnershipTransfers.TryGetValue(variable, out var necessaryLifetime))
 			{
 				_necessaryOwnershipTransfers.Remove(variable);

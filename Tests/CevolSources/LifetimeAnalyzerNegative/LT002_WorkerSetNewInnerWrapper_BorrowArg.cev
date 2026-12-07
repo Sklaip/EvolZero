@@ -7,13 +7,13 @@ class IntWrapper
 	public ref int BorrowInt;
 	public int Id;
 
-	public ctor(ref int borrowInt, int id) lifetimes(borrowInt ~ this)
+	public ctor(ref int borrowInt, int id) lifetimes(borrowInt >= this)
 	{
 		Id = id;
 		ref BorrowInt = borrowInt;
 	}
 
-	public ref int GetBorrowInt() lifetimes(return ~ this)
+	public ref int GetBorrowInt() lifetimes(return >= this)
 	{
 		return ref BorrowInt;
 	}
@@ -23,7 +23,7 @@ class Worker
 {
 	public ref IntWrapper InnerWrapper;
 
-	public ctor(ref IntWrapper innerWrapper) lifetimes(innerWrapper ~ this)
+	public ctor(ref IntWrapper innerWrapper) lifetimes(innerWrapper >= this)
 	{
 		ref InnerWrapper = innerWrapper;
 	}

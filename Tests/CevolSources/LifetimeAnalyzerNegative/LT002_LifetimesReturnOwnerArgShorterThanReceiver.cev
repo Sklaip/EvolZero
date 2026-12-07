@@ -10,10 +10,10 @@ class Structure
 	}
 }
 
-// Связь 'source ~ return' приравнивает лайфтайм owner-аргумента к лайфтайму того
+// Связь 'source >= return' приравнивает лайфтайм owner-аргумента к лайфтайму того
 // выражения, куда запишется результат (механика та же, что для ref —
 // DefinePassedArgumentLifetime возвращает лайфтайм получателя результата).
-refo Structure ReturnOwner(refo Structure source) lifetimes (source ~ return)
+refo Structure ReturnOwner(refo Structure source) lifetimes (source >= return)
 {
 	return refo source;
 }

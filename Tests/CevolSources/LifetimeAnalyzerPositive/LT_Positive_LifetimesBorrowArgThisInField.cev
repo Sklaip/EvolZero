@@ -22,15 +22,15 @@ class Box
 {
 	public ref Structure Data;
 
-	public ctor(ref Structure data) lifetimes (data ~ this)
+	public ctor(ref Structure data) lifetimes (data >= this)
 	{
 		ref Data = data;
 	}
 
-	// Без связи 'b ~ this' ref-параметр живёт «бесконечно долго» и назначать
+	// Без связи 'b >= this' ref-параметр живёт «бесконечно долго» и назначать
 	// его в поле нельзя (LT002). Связь приравнивает лайфтайм параметра к this,
 	// и присваивание в ref-поле проходит.
-	public void Put(ref Structure b) lifetimes (b ~ this)
+	public void Put(ref Structure b) lifetimes (b >= this)
 	{
 		ref Data = b;
 	}
@@ -44,7 +44,7 @@ class Box
 int main()
 {
 	// Значение того же внешнего блока, что и receiver: box и source живут
-	// одинаково долго, поэтому вызов с 'b ~ this' допустим.
+	// одинаково долго, поэтому вызов с 'b >= this' допустим.
 	refo Structure sourceBase = new Structure(1);
 	refo Structure source = new Structure(7);
 	refo Box box = new Box(ref sourceBase);

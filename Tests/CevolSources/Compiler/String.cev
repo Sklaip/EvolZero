@@ -15,7 +15,7 @@ class String
         myInt = 1020;
     }
 
-    public ref byte[4] ToBytes() lifetimes(return ~ this)
+    public ref byte[4] ToBytes() lifetimes(return >= this)
     {
         return ref _rawBytes;
     }

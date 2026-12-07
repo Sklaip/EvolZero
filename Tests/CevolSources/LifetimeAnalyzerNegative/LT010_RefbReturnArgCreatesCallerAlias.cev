@@ -18,9 +18,9 @@ class Structure
 	}
 }
 
-// Связь 'source ~ return' разрешает возвращать заимствованную ссылку:
+// Связь 'source >= return' разрешает возвращать заимствованную ссылку:
 // результат становится алиасом переданного источника (правило 5.2).
-ref Structure ReturnRefb(ref Structure source) lifetimes (source ~ return)
+ref Structure ReturnRefb(ref Structure source) lifetimes (source >= return)
 {
 	return ref source;
 }

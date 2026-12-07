@@ -47,7 +47,7 @@
 7) Ключевое слово lifetimes
 	1. lifetimes это специальный конструкт, в котором могут прописываться ограничения и расширения времен жизни. lifetimes принадлежит сигнатуре функции.
 	2. Эти правила можно прописывать для refo и ref аргументов, для this и для return. Првила пишутеся путем связки времен жизни.
-		Например объявление метода: Method(refo SomeType arg1) lifetimes(arg1 ~ this) означает что теперь время жизни ссылки arg1 должно быть равно времени жизни this.
+		Например объявление метода: Method(refo SomeType arg1) lifetimes(arg1 >= this) означает что теперь время жизни ссылки arg1 должно быть равно времени жизни this.
 		Мы обязаны присвоить этот аргумент в одно из полей текущго класса
 	3. Если мы пишем return в lifetimes то это означает что мы говорим о возвращаемом объекте.
 	4. Описание ref аргумента внутри lifetimes приводит к тому, что компилятор больше не считает время жизни этой ссылки неизвестным, оно становится равным тому, что мы сами указали
@@ -87,7 +87,7 @@ class TestObj
 	public refo Structure Data;
 	public ref Structure BorrowData;
 
-	public ctor(refo Structure data, int objectNum) lifetimes (data ~ this)
+	public ctor(refo Structure data, int objectNum) lifetimes (data >= this)
 	{
 		refo Data = data;
 		ref BorrowData = Data;

@@ -14,7 +14,7 @@ class Holder
 {
 	public ref Box F = f;
 
-	public ctor(ref Box f) lifetimes(f ~ this)
+	public ctor(ref Box f) lifetimes(f >= this)
 	{
 		ref F = f;
 	}

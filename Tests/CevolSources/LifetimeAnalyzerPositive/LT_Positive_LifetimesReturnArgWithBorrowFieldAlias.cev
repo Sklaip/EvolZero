@@ -18,7 +18,7 @@ class TestObj
 	public refo Structure Data;
 	public ref Structure BorrowData;
 
-	public ctor(int objectNum, ref Structure borrowData) lifetimes (borrowData ~ this)
+	public ctor(int objectNum, ref Structure borrowData) lifetimes (borrowData >= this)
 	{
 		refo Data = new Structure(300);
 		ref BorrowData = borrowData;
@@ -31,10 +31,10 @@ class TestObj
 	}
 }
 
-// Связь 'structureOne ~ return' приравнивает лайфтайм ref-аргумента к return.
+// Связь 'structureOne >= return' приравнивает лайфтайм ref-аргумента к return.
 // Этого достаточно, чтобы положить аргумент в ref-поле возвращаемого объекта:
 // алиас-цепочка поля не короче лайфтайма возвращаемого значения (правило LT013).
-refo TestObj ReturnObjWithBorrowField(ref Structure structureOne) lifetimes (structureOne ~ return)
+refo TestObj ReturnObjWithBorrowField(ref Structure structureOne) lifetimes (structureOne >= return)
 {
 	refo TestObj obj = new TestObj(2, ref structureOne);
 	return refo obj;

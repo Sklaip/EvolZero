@@ -36,7 +36,7 @@ class Counter
 	public ref CounterCore Core;
 	public int Id;
 
-	public ctor(ref CounterCore core, int id) lifetimes(core ~ this)
+	public ctor(ref CounterCore core, int id) lifetimes(core >= this)
 	{
 		ref Core = core;
 		Id = id;

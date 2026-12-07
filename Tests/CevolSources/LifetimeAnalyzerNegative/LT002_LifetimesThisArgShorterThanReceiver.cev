@@ -14,12 +14,12 @@ class Box
 {
 	public ref Structure Data;
 
-	public ctor(ref Structure data) lifetimes (data ~ this)
+	public ctor(ref Structure data) lifetimes (data >= this)
 	{
 		ref Data = data;
 	}
 
-	public void Put(ref Structure b) lifetimes (b ~ this)
+	public void Put(ref Structure b) lifetimes (b >= this)
 	{
 		ref Data = b;
 	}
@@ -27,7 +27,7 @@ class Box
 
 int main()
 {
-	// Граница правила для '~ this': receiver живёт во внешнем блоке,
+	// Граница правила для '>= this': receiver живёт во внешнем блоке,
 	// передаваемое значение — во внутреннем. Значение живёт короче объекта,
 	// в чьё поле оно попадёт, => LT002 на стороне вызова.
 	refo Structure seed = new Structure(0);

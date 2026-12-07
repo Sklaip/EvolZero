@@ -17,7 +17,7 @@ class Holder
 	public refo Structure Data;
 
 	// Без секции lifetimes конструктор получает автогенерированную связь
-	// 'data ~ this' для каждого owner-refo аргумента (MembersTableBuilder):
+	// 'data >= this' для каждого owner-refo аргумента (MembersTableBuilder):
 	// владелец, переданный в конструктор, может лечь в поле this.
 	public ctor(refo Structure data)
 	{
@@ -30,7 +30,7 @@ class BorrowHolder
 	public ref Structure BorrowData;
 
 	// Явная секция дублирует автогенерируемую — поведение то же.
-	public ctor(ref Structure data) lifetimes (data ~ this)
+	public ctor(ref Structure data) lifetimes (data >= this)
 	{
 		ref BorrowData = data;
 	}
@@ -48,7 +48,7 @@ int main()
 	refo Holder holder = new Holder(refo outer);
 	printf(ref "%d\n", holder.Data.Num);
 
-	// Явная связь data ~ this: ref-поле ссылается на живой объект внешнего блока.
+	// Явная связь data >= this: ref-поле ссылается на живой объект внешнего блока.
 	refo Structure source = new Structure(22);
 	refo BorrowHolder bh = new BorrowHolder(ref source);
 	printf(ref "%d\n", bh.Num());

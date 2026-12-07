@@ -6,7 +6,7 @@ class Strct
 {
 	public ref int BorrowInt;
 
-	public ctor(ref int borrowInt) lifetimes(borrowInt ~ this)
+	public ctor(ref int borrowInt) lifetimes(borrowInt >= this)
 	{
 		ref BorrowInt = borrowInt;
 	}
@@ -20,7 +20,7 @@ class StubForMethods
 
 	}
 
-	public refo Strct TookStrctToReturn(refo Strct content) lifetimes(content ~ return)
+	public refo Strct TookStrctToReturn(refo Strct content) lifetimes(content >= return)
 	{
 		return refo content;
 	}
@@ -36,7 +36,7 @@ class StubForMethods
 		return new Strct(loc num); //LT002
 	}
 
-	public void CheckReturnRequirement2(refo Strct content) lifetimes(content ~ return) //LT016
+	public void CheckReturnRequirement2(refo Strct content) lifetimes(content >= return) //LT016
 	{
 
 	}
