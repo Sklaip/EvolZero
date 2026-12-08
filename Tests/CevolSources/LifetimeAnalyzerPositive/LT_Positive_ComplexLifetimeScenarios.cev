@@ -148,7 +148,7 @@ class Worker
 		ref InnerWrapper = content.BorrowWrapper;
 	}
 
-	public ref int UnpackWrapper(ref DoubleIntWrapper doubleWrapper) lifetimes(doubleWrapper >= this)
+	public ref int UnpackWrapper(ref DoubleIntWrapper doubleWrapper) lifetimes(doubleWrapper >= return)
 	{
 		return ref doubleWrapper.BorrowWrapper.GetBorrowInt();
 	}

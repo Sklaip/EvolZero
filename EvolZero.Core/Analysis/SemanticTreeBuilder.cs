@@ -5,9 +5,7 @@ using EvolZero.Core.LogicModels.Statements;
 using EvolZero.Core.MemebersModels;
 using EvolZero.Core.Tools;
 using System.Numerics;
-using System.Reflection.Metadata;
 using System.Text;
-using System.Xml.Linq;
 
 namespace EvolZero.Core.Analysis
 {

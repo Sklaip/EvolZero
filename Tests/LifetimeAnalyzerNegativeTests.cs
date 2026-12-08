@@ -335,7 +335,9 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 	{
 		// Возврат заимствованного ref-параметра как ref-результата запрещён (ForReturn).
 		TestAssertions.AssertCompilationFails(_compiler, "LifetimeAnalyzerNegative",
-			"LT005_ReturnBorrowParamAsRef.cev", new ExpectedDiagnostic("LT005", 76));
+			"LT005_ReturnBorrowParamAsRef.cev", 
+			new ExpectedDiagnostic("LT005", 76), 
+			new ExpectedDiagnostic("LT005", 81));
 	}
 
 	[Fact]
@@ -353,7 +355,10 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 		// Borrow-параметр метода не может быть передан как аргумент с требуемым lifetime >= this
 		// для конструируемого/возвращаемого объекта.
 		TestAssertions.AssertCompilationFails(_compiler, "LifetimeAnalyzerNegative",
-			"LT002_ReturnDoubleWrapperCapturingBorrowParam.cev", new ExpectedDiagnostic("LT002", 76));
+			"LT002_ReturnDoubleWrapperCapturingBorrowParam.cev", 
+			new ExpectedDiagnostic("LT002", 76),
+			new ExpectedDiagnostic("LT002", 81),
+			new ExpectedDiagnostic("LT002", 102));
 	}
 
 	public void Dispose()

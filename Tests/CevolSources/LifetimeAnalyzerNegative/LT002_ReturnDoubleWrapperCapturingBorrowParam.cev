@@ -76,11 +76,38 @@ class Worker
 		return new DoubleIntWrapper(new IntWrapper(ref intRef)); // LT002
 	}
 
+	public refo DoubleIntWrapper ReturnWrappedInnerValue() lifetimes(return >= this)
+	{
+		return new DoubleIntWrapper(new IntWrapper(loc xer)); //LT002
+	}
+
 	public dtor()
 	{
 		int value = InnerWrapper.GetBorrowInt();
 		printf(ref "[dtor] Worker(Inner=%d)\n", value);
 	}
+}
+
+class DoubleIntWrapperBuilder
+{
+	public ref int BorrowInt;
+
+	public ctor(ref int borrowInt) lifetimes(borrowInt >= this)
+	{
+		ref BorrowInt = borrowInt;
+	}
+
+	public refo DoubleIntWrapper Build() lifetimes(return >= this)
+	{
+		return new DoubleIntWrapper(new IntWrapper(ref BorrowInt)); //LT002
+	}
+
+	public dtor()
+	{
+		int value = BorrowInt;
+		printf(ref "[dtor] DoubleIntWrapperBuilder(%d)\n", value);
+	}
+
 }
 
 int main()

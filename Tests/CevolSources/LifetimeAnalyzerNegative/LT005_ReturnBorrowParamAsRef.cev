@@ -76,6 +76,11 @@ class Worker
 		return ref doubleWrapper; // LT005
 	}
 
+	public ref IntWrapper GetInnerWrapper() lifetimes(return >= this)
+	{
+		return ref InnerWrapper; // LT005
+	}
+
 	public dtor()
 	{
 		int value = InnerWrapper.GetBorrowInt();

@@ -350,10 +350,12 @@ namespace EvolZero.Core.Analysis.Semantic
 			// возвращаем лайфтайм обратно
 			_transmissionsSequence.RemoveCurrent();
 
+			var resultLifetimeConstraints = new List<Lifetime>();
+
 			for (int i = 0; i < acceptedArguments.Length; i++)
 			{
 				// TODO: и DefineArgumentLifetime, и PassToArgumentHandler под капотом вызывают CheckLinkWithReturn и CheckLinkWithThis. Как-то это оптимизировать, чтобы вызовы не дублировались
-				var lifetimes = expr.Constructor.Lifetimes;
+				LifetimeDecl[] lifetimes = expr.Constructor.Lifetimes;
 				var res = DefinePassedArgumentLifetime(acceptedArguments[i], lifetimes, transmission, transmission);
 
 				if (!res.LinkWithReturn && !res.LinkWithThis)
@@ -379,11 +381,19 @@ namespace EvolZero.Core.Analysis.Semantic
 
 					PassToArgumentHandler(acceptedArguments[i], arg, res);
 
-					if (transmission.Value != null && arg?.VarData != null)
+					if (transmission.Value != null && arg != null && !arg.IsAnonymous)
 					{
-						arg.VarData.SetAliase(transmission.Value.Meta);
+						arg.VarData!.SetAliase(transmission.Value.Meta);
+						resultLifetimeConstraints.Add(res.Transmission.GetRealLifetime()!.Value);
 					}
 				}
+			}
+
+			ResolveLifetimeConstraints(thisGetting?.VarData, expr.Constructor.Lifetimes, resultLifetimeConstraints);
+			var lastAssignLifetime = transmission.GetRealLifetime();
+			if (lastAssignLifetime != null && resultLifetimeConstraints.Any(x => !CheckLifetimes(x, lastAssignLifetime.Value)))
+			{
+				ErrorLT002(expr.Pos);
 			}
 
 			return result;
@@ -535,6 +545,8 @@ namespace EvolZero.Core.Analysis.Semantic
 				VarData = varMeta
 			};
 
+			var resultLifetimeConstraints = new List<Lifetime>();
+
 			ValueMeta? thisGetting = null; // если это метод класса, здесь будет лайфтайм this, если обычная функция, то просто null
 			if (instanceGetting != null)
 			{
@@ -546,9 +558,6 @@ namespace EvolZero.Core.Analysis.Semantic
 				// возвращаем лайфтайм обратно
 				_transmissionsSequence.RemoveCurrent();
 			}
-
-			bool linkWithThisExists = false;
-			bool linkWithReturnExists = false;
 
 			// TODO: для функций с бесконечным количеством аргументов (printf например) не будут проверяться переданные аргументы, которые выъодят за acceptedArguments.Length
 			for (; i < acceptedArguments.Length; i++)
@@ -573,9 +582,6 @@ namespace EvolZero.Core.Analysis.Semantic
 					addedTransmission = true;
 				}
 
-				linkWithThisExists = linkWithThisExists || res.LinkWithThis;
-				linkWithReturnExists = linkWithReturnExists || res.LinkWithReturn;
-
 				var arg = HandleExpression(passedArguments[i]);
 				if (arg == null)
 				{
@@ -589,6 +595,7 @@ namespace EvolZero.Core.Analysis.Semantic
 				{
 					if (lastAssignTransmission.Value == null) throw new NotImplementedException();
 					arg.VarData!.SetAliase(lastAssignTransmission.Value.Meta);
+					resultLifetimeConstraints.Add(res.Transmission.GetRealLifetime()!.Value);
 				}
 
 				if (res.LinkWithThis && !arg.IsAnonymous)
@@ -599,6 +606,12 @@ namespace EvolZero.Core.Analysis.Semantic
 				}
 
 				if (addedTransmission) _transmissionsSequence.RemoveCurrent();
+			}
+
+			ResolveLifetimeConstraints(thisGetting?.VarData, lifetimes, resultLifetimeConstraints);
+			if (lastAssignLifetime != null && resultLifetimeConstraints.Any(x => !CheckLifetimes(x, lastAssignLifetime.Value)))
+			{
+				ErrorLT002(expr.Pos);
 			}
 
 			return result;
@@ -741,18 +754,12 @@ namespace EvolZero.Core.Analysis.Semantic
 
 				if (IsOwning(_currentFunc.ReturnType))
 				{
-					if((returnedExpr is StructureFieldAccessExpression or ArrayCellAccessExpression))
+					if ((returnedExpr is StructureFieldAccessExpression or ArrayCellAccessExpression))
 					{
 						AddLifetimeError("LT004", "Нельзя снимать владеющую (refo) ссылку с поля класса внутри return", returnedExpr.Pos);
 						return null;
 					}
-
-					//if (returnedValue.VarData.AliasesExists)
-					//{
-					//	AddLifetimeError("LT010", "Нельзя передавать владение ссылкой, у которой есть алиасы", pointer.Expr.Pos);
-					//	return null;
-					//}
-				}				
+				}
 			}
 
 			if (returnedValue?.VarData != null)
@@ -1189,13 +1196,41 @@ namespace EvolZero.Core.Analysis.Semantic
 		private ArgHandlerRes DefinePassedArgumentLifetime(Argument arg, LifetimeDecl[] lifetimes,
 			TransmissionMeta instanceObjecteLifetime, TransmissionMeta returnValueLifetime)
 		{
-			var lifetime = lifetimes.FirstOrDefault(x => (x.LeftKey.KeyType == LifetimeDecl.KeyType.Var && x.LeftKey.VarName == arg.Name));
-			if (lifetime == null) return new(new TransmissionMeta(new Lifetime(_currentBlockNum + 1)), false, false);
+			bool isFliped = false;
 
-			bool linkWithThis = lifetime.RightKey.KeyType == LifetimeDecl.KeyType.This;
-			bool linkWithReturn = lifetime.RightKey.KeyType == LifetimeDecl.KeyType.Return;
+			var lifetime = lifetimes.FirstOrDefault(x =>
+			{
+				if (x.LeftKey.KeyType == LifetimeDecl.KeyType.Var && x.LeftKey.VarName == arg.Name)
+				{
+					isFliped = false;
+					return true;
+				}
 
-			if (linkWithThis && linkWithReturn) throw new NotImplementedException(); // TODO: потом это убрать, когда реализую связь сразу с несколькими параметрами
+				if (x.RightKey.KeyType == LifetimeDecl.KeyType.Var && x.RightKey.VarName == arg.Name)
+				{
+					isFliped = true;
+					return true;
+				}
+
+				return false;
+			});
+
+			if (lifetime == null)
+				return new(new TransmissionMeta(new Lifetime(_currentBlockNum + 1)), false, false);
+
+			return ResolveLifetime(lifetime, instanceObjecteLifetime, returnValueLifetime, isFliped);
+		}
+
+		private ArgHandlerRes ResolveLifetime(LifetimeDecl lifetime, TransmissionMeta instanceObjecteLifetime,
+			TransmissionMeta returnValueLifetime, bool isFliped)
+		{
+			var targetKey = isFliped ? lifetime.LeftKey : lifetime.RightKey;
+
+			bool linkWithThis = targetKey.KeyType == LifetimeDecl.KeyType.This;
+			bool linkWithReturn = targetKey.KeyType == LifetimeDecl.KeyType.Return;
+
+			if (linkWithThis && linkWithReturn)
+				throw new NotImplementedException(); // TODO: потом это убрать, когда реализую связь сразу с несколькими параметрами
 
 			if (!instanceObjecteLifetime.IsNull && linkWithThis)
 				return new(instanceObjecteLifetime, true, false);
@@ -1203,7 +1238,12 @@ namespace EvolZero.Core.Analysis.Semantic
 			if (!returnValueLifetime.IsNull && linkWithReturn)
 				return new(returnValueLifetime, false, true);
 
-			return new(new TransmissionMeta(new Lifetime(_currentBlockNum + 1)), linkWithThis, linkWithReturn);
+			var res = new Lifetime(_currentBlockNum + 1)
+			{
+				IsFlipped = isFliped
+			};
+
+			return new(new TransmissionMeta(res), linkWithThis, linkWithReturn);
 		}
 
 		private (Lifetime lifetime, bool connected) DefineArgumentLifetime(Argument argument, LifetimeDecl[] lifetimes)
@@ -1214,9 +1254,9 @@ namespace EvolZero.Core.Analysis.Semantic
 			var leftLifetime = lifetimes.FirstOrDefault(x => x.LeftKey.KeyType == LifetimeDecl.KeyType.Var && x.LeftKey.VarName == argument.Name);
 			if (leftLifetime != null)
 			{
-				if (leftLifetime.RightKey.KeyType == LifetimeDecl.KeyType.This) 
+				if (leftLifetime.RightKey.KeyType == LifetimeDecl.KeyType.This)
 					baseLifetime.Connect(Lifetime.ForThis());
-				else if (leftLifetime.RightKey.KeyType == LifetimeDecl.KeyType.Return) 
+				else if (leftLifetime.RightKey.KeyType == LifetimeDecl.KeyType.Return)
 					baseLifetime.Connect(Lifetime.ForReturn());
 
 				connected = true;
@@ -1225,9 +1265,9 @@ namespace EvolZero.Core.Analysis.Semantic
 			var rightLifetime = lifetimes.FirstOrDefault(x => x.RightKey.KeyType == LifetimeDecl.KeyType.Var && x.RightKey.VarName == argument.Name);
 			if (rightLifetime != null)
 			{
-				if (rightLifetime.LeftKey.KeyType == LifetimeDecl.KeyType.This) 
+				if (rightLifetime.LeftKey.KeyType == LifetimeDecl.KeyType.This)
 					baseLifetime.Connect(Lifetime.ForThis());
-				else if (rightLifetime.LeftKey.KeyType == LifetimeDecl.KeyType.Return) 
+				else if (rightLifetime.LeftKey.KeyType == LifetimeDecl.KeyType.Return)
 					baseLifetime.Connect(Lifetime.ForReturn());
 
 				connected = true;
@@ -1245,6 +1285,26 @@ namespace EvolZero.Core.Analysis.Semantic
 				return Lifetime.ForThis();
 
 			return Lifetime.ForReturn();
+		}
+
+		private void ResolveLifetimeConstraints(VarMeta? varData, LifetimeDecl[] lifetimes, List<Lifetime> resultLifetimeConstraints)
+		{
+			if (varData == null) return;
+
+			foreach (var lifetimeDecl in lifetimes)
+			{
+				if (lifetimeDecl.LeftKey.KeyType == LifetimeDecl.KeyType.Return && lifetimeDecl.RightKey.KeyType == LifetimeDecl.KeyType.This)
+				{
+					var lifetime = varData.Lifetime;
+					lifetime.IsFlipped = true;
+					resultLifetimeConstraints.Add(lifetime);
+				}
+				else if (lifetimeDecl.RightKey.KeyType == LifetimeDecl.KeyType.Return && lifetimeDecl.LeftKey.KeyType == LifetimeDecl.KeyType.This)
+				{
+					var lifetime = varData.Lifetime;
+					resultLifetimeConstraints.Add(lifetime);
+				}
+			}
 		}
 
 		private bool NeedCheck(Expression expr) => NeedCheck(expr.ResultTypeSpec);
