@@ -80,5 +80,10 @@
 
 			return a._lifetimeNum != b._lifetimeNum;
 		}
+
+		public bool LifetimeNumEquals(Lifetime another)
+		{
+			return _lifetimeNum == another._lifetimeNum;
+		}
 	}
 }

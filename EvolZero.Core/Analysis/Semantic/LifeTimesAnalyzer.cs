@@ -1,6 +1,7 @@
 ﻿using EvolZero.Core.LogicModels.Expressions;
 using EvolZero.Core.LogicModels.Statements;
 using EvolZero.Core.MemebersModels;
+using System.Reflection;
 
 namespace EvolZero.Core.Analysis.Semantic
 {
@@ -84,7 +85,14 @@ namespace EvolZero.Core.Analysis.Semantic
 			}
 		}
 
-		private record ArgHandlerRes(TransmissionMeta Transmission, bool LinkWithThis, bool LinkWithReturn);
+		private record ArgHandlerRes(TransmissionMeta Transmission, LinkType LinkWithThis, LinkType LinkWithReturn);
+
+		private enum LinkType
+		{
+			NoExist,
+			MoreThanOrEqual,
+			LessThanOrEqual
+		}
 
 		class CurrentBlock(Statement codeBlock)
 		{
@@ -358,7 +366,7 @@ namespace EvolZero.Core.Analysis.Semantic
 				LifetimeDecl[] lifetimes = expr.Constructor.Lifetimes;
 				var res = DefinePassedArgumentLifetime(acceptedArguments[i], lifetimes, transmission, transmission);
 
-				if (!res.LinkWithReturn && !res.LinkWithThis)
+				if (res.LinkWithReturn == LinkType.NoExist && res.LinkWithThis == LinkType.NoExist)
 				{
 					// если нету связи с this или return в _transmissionsSequence пихаем новый лайфтайм,
 					// чтобы следующий код не подцепил лайфтайм в которы сейчас происходит присвоение
@@ -384,6 +392,8 @@ namespace EvolZero.Core.Analysis.Semantic
 					if (transmission.Value != null && arg != null && !arg.IsAnonymous)
 					{
 						arg.VarData!.SetAliase(transmission.Value.Meta);
+						var linkType = (res.LinkWithReturn != LinkType.NoExist) ? res.LinkWithReturn : res.LinkWithThis;
+						SetAliaseByLinkType(linkType, arg.VarData!, transmission.Value.Meta);
 						resultLifetimeConstraints.Add(res.Transmission.GetRealLifetime()!.Value);
 					}
 				}
@@ -530,6 +540,11 @@ namespace EvolZero.Core.Analysis.Semantic
 		{
 			int i = 0;
 
+			if (expr.Pos.Line == 222)
+			{
+
+			}
+
 			var lastAssignTransmission = _transmissionsSequence.GetCurrent();
 			var lastAssignLifetime = lastAssignTransmission.GetRealLifetime();
 
@@ -567,7 +582,7 @@ namespace EvolZero.Core.Analysis.Semantic
 				var res = DefinePassedArgumentLifetime(acceptedArguments[i], lifetimes, instanceTransmission, lastAssignTransmission);
 
 				bool addedTransmission = false;
-				if (res.LinkWithThis)
+				if (res.LinkWithThis != LinkType.NoExist)
 				{
 					if (thisGetting == null) throw new NotImplementedException();
 					if (!thisGetting.IsAnonymous)
@@ -576,7 +591,7 @@ namespace EvolZero.Core.Analysis.Semantic
 						addedTransmission = true;
 					}
 				}
-				else if (!res.LinkWithReturn)
+				else if (res.LinkWithReturn == LinkType.NoExist)
 				{
 					_transmissionsSequence.AddLifetime(new Lifetime(_currentBlockNum + 1));
 					addedTransmission = true;
@@ -591,22 +606,39 @@ namespace EvolZero.Core.Analysis.Semantic
 
 				PassToArgumentHandler(acceptedArguments[i], arg, res);
 
-				if (res.LinkWithReturn && !arg.IsAnonymous)
+				if (res.LinkWithReturn != LinkType.NoExist && !arg.IsAnonymous)
 				{
 					if (lastAssignTransmission.Value == null) throw new NotImplementedException();
-					arg.VarData!.SetAliase(lastAssignTransmission.Value.Meta);
+
+					SetAliaseByLinkType(res.LinkWithReturn, arg.VarData!, lastAssignTransmission.Value.Meta);
 					resultLifetimeConstraints.Add(res.Transmission.GetRealLifetime()!.Value);
 				}
 
-				if (res.LinkWithThis && !arg.IsAnonymous)
+				if (res.LinkWithThis != LinkType.NoExist && !arg.IsAnonymous)
 				{
 					if (thisGetting == null) throw new NotImplementedException();
 					if (!thisGetting.IsAnonymous)
-						arg.VarData!.SetAliase(thisGetting?.VarData!);
+						SetAliaseByLinkType(res.LinkWithThis, arg.VarData!, thisGetting?.VarData!);
 				}
 
 				if (addedTransmission) _transmissionsSequence.RemoveCurrent();
 			}
+
+			if (lastAssignTransmission.Value != null && thisGetting?.VarData != null)
+			{
+				foreach (var lifetimeDecl in lifetimes)
+				{
+					if (lifetimeDecl.LeftKey.KeyType == LifetimeDecl.KeyType.Return && lifetimeDecl.RightKey.KeyType == LifetimeDecl.KeyType.This)
+					{
+						SetAliaseByLinkType(LinkType.MoreThanOrEqual, lastAssignTransmission.Value.Meta, thisGetting?.VarData!);
+					}
+					else if (lifetimeDecl.RightKey.KeyType == LifetimeDecl.KeyType.Return && lifetimeDecl.LeftKey.KeyType == LifetimeDecl.KeyType.This)
+					{
+						SetAliaseByLinkType(LinkType.LessThanOrEqual, lastAssignTransmission.Value.Meta, thisGetting?.VarData!);
+					}
+				}
+			}
+
 
 			ResolveLifetimeConstraints(thisGetting?.VarData, lifetimes, resultLifetimeConstraints);
 			if (lastAssignLifetime != null && resultLifetimeConstraints.Any(x => !CheckLifetimes(x, lastAssignLifetime.Value)))
@@ -759,6 +791,16 @@ namespace EvolZero.Core.Analysis.Semantic
 						AddLifetimeError("LT004", "Нельзя снимать владеющую (refo) ссылку с поля класса внутри return", returnedExpr.Pos);
 						return null;
 					}
+
+					if (returnedValue?.VarData != null)
+					{
+						var aliases = returnedValue?.VarData.Aliases;
+						if (aliases != null && aliases.Any(x => x.Lifetime.IsNegative))
+						{
+							AddLifetimeError("LT010", "Нельзя передавать владение ссылкой, у которой есть алиасы", returnedExpr.Pos);
+							return null;
+						}
+					}
 				}
 			}
 
@@ -888,7 +930,7 @@ namespace EvolZero.Core.Analysis.Semantic
 			if (!NeedCheck(value.Expr))
 				throw new NotImplementedException(); // рассмотреть эти ситуации. Вроде на уровне семантического древа такого быть не может
 
-			if (IsBorrow(argument) && value.IsAnonymous && IsOwning(value.Expr)) //|| (value.IsStrippedViaExchange && IsOwning(value.Expr))
+			if (IsBorrow(argument) && value.IsAnonymous && IsOwning(value.Expr))
 			{
 				AddLifetimeError("LT009", "Анонимные ссылки (например, результат 'new') можно присваивать только во владеющие (refo) ссылки", value.Expr.Pos);
 				return;
@@ -906,7 +948,7 @@ namespace EvolZero.Core.Analysis.Semantic
 			{
 				if (!CheckOwnerRef(value)) return;
 
-				if (argInfo.LinkWithReturn || argInfo.LinkWithThis)
+				if (argInfo.LinkWithReturn != LinkType.NoExist || argInfo.LinkWithThis != LinkType.NoExist)
 				{
 					var transmission = argumentTransmission.Value != null
 						? argumentTransmission : new TransmissionMeta(new Lifetime(_currentBlockNum + 1));
@@ -932,11 +974,18 @@ namespace EvolZero.Core.Analysis.Semantic
 				return;
 			}
 
-			if (target.VarData == null)
+			var targVar = target.VarData;
+			if (targVar == null)
 				throw new NotImplementedException(); // такой хуйни быть не должно
 
-			value.VarData!.SetAliase(target.VarData);
-			target.VarData.Lifetime = value.VarData!.Lifetime;
+			value.VarData!.SetAliase(targVar);
+
+			if (!targVar.Lifetime.LifetimeNumEquals(Lifetime.ForThis()) &&
+				!targVar.Lifetime.LifetimeNumEquals(Lifetime.ForGlobal()) &&
+				!targVar.Lifetime.LifetimeNumEquals(Lifetime.ForOuterArea()))
+			{
+				targVar.Lifetime = value.VarData!.Lifetime;
+			}
 		}
 
 		private bool CheckOwnerRef(ValueMeta value)
@@ -1216,7 +1265,7 @@ namespace EvolZero.Core.Analysis.Semantic
 			});
 
 			if (lifetime == null)
-				return new(new TransmissionMeta(new Lifetime(_currentBlockNum + 1)), false, false);
+				return new(new TransmissionMeta(new Lifetime(_currentBlockNum + 1)), LinkType.NoExist, LinkType.NoExist);
 
 			return ResolveLifetime(lifetime, instanceObjecteLifetime, returnValueLifetime, isFliped);
 		}
@@ -1224,7 +1273,19 @@ namespace EvolZero.Core.Analysis.Semantic
 		private ArgHandlerRes ResolveLifetime(LifetimeDecl lifetime, TransmissionMeta instanceObjecteLifetime,
 			TransmissionMeta returnValueLifetime, bool isFliped)
 		{
-			var targetKey = isFliped ? lifetime.LeftKey : lifetime.RightKey;
+			LinkType linkType;
+			LifetimeDecl.Key targetKey = isFliped ? lifetime.LeftKey : lifetime.RightKey;
+
+			if (isFliped)
+			{
+				targetKey = lifetime.LeftKey;
+				linkType = LinkType.LessThanOrEqual;
+			}
+			else
+			{
+				targetKey = lifetime.RightKey;
+				linkType = LinkType.MoreThanOrEqual;
+			}
 
 			bool linkWithThis = targetKey.KeyType == LifetimeDecl.KeyType.This;
 			bool linkWithReturn = targetKey.KeyType == LifetimeDecl.KeyType.Return;
@@ -1233,17 +1294,17 @@ namespace EvolZero.Core.Analysis.Semantic
 				throw new NotImplementedException(); // TODO: потом это убрать, когда реализую связь сразу с несколькими параметрами
 
 			if (!instanceObjecteLifetime.IsNull && linkWithThis)
-				return new(instanceObjecteLifetime, true, false);
+				return new(instanceObjecteLifetime, linkType, LinkType.NoExist);
 
 			if (!returnValueLifetime.IsNull && linkWithReturn)
-				return new(returnValueLifetime, false, true);
+				return new(returnValueLifetime, LinkType.NoExist, linkType);
 
 			var res = new Lifetime(_currentBlockNum + 1)
 			{
 				IsFlipped = isFliped
 			};
 
-			return new(new TransmissionMeta(res), linkWithThis, linkWithReturn);
+			return new(new TransmissionMeta(res), linkWithThis ? linkType : LinkType.NoExist, linkWithReturn ? linkType : LinkType.NoExist);
 		}
 
 		private (Lifetime lifetime, bool connected) DefineArgumentLifetime(Argument argument, LifetimeDecl[] lifetimes)
@@ -1304,6 +1365,22 @@ namespace EvolZero.Core.Analysis.Semantic
 					var lifetime = varData.Lifetime;
 					resultLifetimeConstraints.Add(lifetime);
 				}
+			}
+		}
+
+		private void SetAliaseByLinkType(LinkType linkType, VarMeta fisrt, VarMeta second)
+		{
+			if (linkType == LinkType.MoreThanOrEqual)
+			{
+				fisrt.SetAliase(second);
+			}
+			else if (linkType == LinkType.LessThanOrEqual)
+			{
+				second.SetAliase(fisrt);
+			}
+			else
+			{
+				throw new NotImplementedException();
 			}
 		}
 

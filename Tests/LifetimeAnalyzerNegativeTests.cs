@@ -299,7 +299,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 		// ref-параметр метода без lifetimes не связан с this; сохранение его owner-поля (OwnWrapper)
 		// в ref-поле объекта недопустимо: источник может жить меньше получателя.
 		TestAssertions.AssertCompilationFails(_compiler, "LifetimeAnalyzerNegative",
-			"LT002_WorkerSetNewInnerWrapper_OwnWrapperField.cev", new ExpectedDiagnostic("LT002", 49));
+			"LT002_WorkerSetNewInnerWrapper_OwnWrapperField.cev", new ExpectedDiagnostic("LT002", 48));
 	}
 
 	[Fact]
@@ -308,7 +308,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 		// ref-параметр метода без lifetimes не связан с this; сохранение его ref-поля (BorrowWrapper)
 		// в ref-поле объекта недопустимо: источник может жить меньше получателя.
 		TestAssertions.AssertCompilationFails(_compiler, "LifetimeAnalyzerNegative",
-			"LT002_WorkerSetNewInnerWrapperByBorrow_BorrowField.cev", new ExpectedDiagnostic("LT002", 49));
+			"LT002_WorkerSetNewInnerWrapperByBorrow_BorrowField.cev", new ExpectedDiagnostic("LT002", 48));
 	}
 
 	[Fact]
@@ -327,7 +327,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 	{
 		// ref-параметр метода без lifetime-связки с this не может быть сохранён в ref-поле чужого объекта.
 		TestAssertions.AssertCompilationFails(_compiler, "LifetimeAnalyzerNegative",
-			"LT002_AssignBorrowParamToForeignObjectField.cev", new ExpectedDiagnostic("LT002", 76));
+			"LT002_AssignBorrowParamToForeignObjectField.cev", new ExpectedDiagnostic("LT002", 75));
 	}
 
 	[Fact]
@@ -336,8 +336,8 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 		// Возврат заимствованного ref-параметра как ref-результата запрещён (ForReturn).
 		TestAssertions.AssertCompilationFails(_compiler, "LifetimeAnalyzerNegative",
 			"LT005_ReturnBorrowParamAsRef.cev", 
-			new ExpectedDiagnostic("LT005", 76), 
-			new ExpectedDiagnostic("LT005", 81));
+			new ExpectedDiagnostic("LT005", 75), 
+			new ExpectedDiagnostic("LT005", 80));
 	}
 
 	[Fact]
@@ -346,7 +346,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 		// Конструктор DoubleIntWrapper требует borrow-аргумент с lifetime >= this; borrow от поля (loc xer)
 		// не удовлетворяет требованию времени жизни для возвращаемого объекта.
 		TestAssertions.AssertCompilationFails(_compiler, "LifetimeAnalyzerNegative",
-			"LT002_ReturnDoubleWrapperCapturingFieldBorrow.cev", new ExpectedDiagnostic("LT002", 76));
+			"LT002_ReturnDoubleWrapperCapturingFieldBorrow.cev", new ExpectedDiagnostic("LT002", 75));
 	}
 
 	[Fact]
@@ -356,9 +356,38 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 		// для конструируемого/возвращаемого объекта.
 		TestAssertions.AssertCompilationFails(_compiler, "LifetimeAnalyzerNegative",
 			"LT002_ReturnDoubleWrapperCapturingBorrowParam.cev", 
-			new ExpectedDiagnostic("LT002", 76),
-			new ExpectedDiagnostic("LT002", 81),
-			new ExpectedDiagnostic("LT002", 102));
+			new ExpectedDiagnostic("LT002", 75),
+			new ExpectedDiagnostic("LT002", 80),
+			new ExpectedDiagnostic("LT002", 101));
+	}
+
+	[Fact]
+	public void PackedIntWrapper_CreatePackedInt_ReturnsMovedOwner_FailsWithLT016_LT010()
+	{
+		// lifetime-связка intRef >= this не выполнена (владение ушло в return), плюс повторный возврат
+		// уже перемещённого owner-аргумента даёт ошибку алиасинга владения.
+		TestAssertions.AssertCompilationFails(_compiler, "LifetimeAnalyzerNegative",
+			"LT016_LT010_PackedIntWrapper_CreatePackedInt_ReturnsMovedOwner.cev",
+			new ExpectedDiagnostic("LT010", 24),
+			new ExpectedDiagnostic("LT016", 21));
+	}
+
+	[Fact]
+	public void PackedIntWrapper_CreatePackedInt1_StoreBorrowThenReturnOwner_FailsWithLT002()
+	{
+		// Borrow/ref-путь от owner-аргумента нельзя сохранить в ref-поле объекта при неподходящей lifetime-связке.
+		TestAssertions.AssertCompilationFails(_compiler, "LifetimeAnalyzerNegative",
+			"LT002_PackedIntWrapper_CreatePackedInt1_StoreBorrowThenReturnOwner.cev",
+			new ExpectedDiagnostic("LT002", 23));
+	}
+
+	[Fact]
+	public void PackedIntWrapper_CreatePackedInt2_StoreBorrowThenReturnOwner_FailsWithLT002()
+	{
+		// Связка this >= return не даёт права хранить borrow от аргумента в ref-поле объекта.
+		TestAssertions.AssertCompilationFails(_compiler, "LifetimeAnalyzerNegative",
+			"LT002_PackedIntWrapper_CreatePackedInt2_StoreBorrowThenReturnOwner.cev",
+			new ExpectedDiagnostic("LT002", 23));
 	}
 
 	public void Dispose()

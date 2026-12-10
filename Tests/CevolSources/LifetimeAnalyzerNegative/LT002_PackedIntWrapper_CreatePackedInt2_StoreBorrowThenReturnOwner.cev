@@ -1,0 +1,31 @@
+namespace Program;
+
+class PackedInt
+{
+	public int Value;
+	public ctor(int value)
+	{
+		Value = value;
+	}
+}
+
+class PackedIntWrapper
+{
+	public ref PackedInt IntRef;
+
+	public ctor(ref PackedInt intRef) lifetimes(intRef >= this)
+	{
+		ref IntRef = intRef;
+	}
+
+	public refo PackedInt CreatePackedInt2(refo PackedInt intRef) lifetimes(this >= return)
+	{
+		ref IntRef = intRef; //LT002
+		return refo intRef;
+	}
+}
+
+int main()
+{
+	return 0;
+}

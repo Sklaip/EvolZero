@@ -40,11 +40,10 @@ class DoubleIntWrapper
 
 	public ctor(refo IntWrapper ownWrapper, ref IntWrapper borrowWrapper) lifetimes(ownWrapper >= this, borrowWrapper >= this)
 	{
-		ref BorrowWrapperValue = ownWrapper.GetBorrowInt();
 		ref BorrowWrapper = borrowWrapper;
 
 		refo OwnWrapper = ownWrapper;
-		ref BorrowWrapperValue = OwnWrapper.GetBorrowInt();		
+		ref BorrowWrapperValue = OwnWrapper.GetBorrowInt();
 	}
 
 	public ctor(refo IntWrapper ownWrapper) lifetimes(ownWrapper >= this)
