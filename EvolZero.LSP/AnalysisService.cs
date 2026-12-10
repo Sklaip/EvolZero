@@ -196,7 +196,7 @@ namespace EvolZero.LSP
                 visitor.Visit(unit.Tree);
 
                 var membersTableBuilder = new MembersTableBuilder(visitor.CurrentNameSpace,
-                    visitor.Usings, visitor.Classes, visitor.SingleFunctions, new TypesProviderStub());
+                    visitor.Usings, visitor.Classes, visitor.SingleFunctions, new TypesProviderStub(), errorsBag);
 
                 membersTableBuilder.PrepareTable(globalTypesList);
                 unit.TableBuilder = membersTableBuilder;

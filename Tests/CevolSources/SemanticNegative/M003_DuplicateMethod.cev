@@ -1,0 +1,12 @@
+namespace SemanticNegative;
+
+class A
+{
+	public void Foo(int x)
+	{
+	}
+
+	public void Foo(int x)
+	{
+	}
+}

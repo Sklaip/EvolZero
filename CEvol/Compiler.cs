@@ -83,7 +83,7 @@ namespace EvolZero
                 visitor.Visit(unit.Tree);
 
                 var membersTableBuilder = new MembersTableBuilder(visitor.CurrentNameSpace, visitor.Usings, 
-					visitor.Classes, visitor.SingleFunctions, typesProvider);
+					visitor.Classes, visitor.SingleFunctions, typesProvider, errorsBag);
 
                 membersTableBuilder.PrepareTable(globalTypesList);
                 unit.TableBuilder = membersTableBuilder;

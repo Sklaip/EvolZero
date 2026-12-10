@@ -1,4 +1,5 @@
-﻿using EvolZero.Core;
+﻿using System.Linq;
+using EvolZero.Core;
 using EvolZero.Core.MemebersModels;
 using EvolZero.Generation;
 using EvolZero.Parsing.Models;
@@ -16,15 +17,17 @@ namespace EvolZero.Parsing
 
 		private IReadOnlyDictionary<string, TypeDesc> _existsClasses = null!;
 		private IPlatformTypesProvider _typesProvider;
+		private readonly ErrorsBag? _errorsBag;
 
 		public MembersTableBuilder(string currentNamespcae, HashSet<string> usings, Dictionary<string, ClassSignature> classes,
-			Dictionary<string, List<FuncSignature>> singleFunctions, IPlatformTypesProvider typesProvider)
+			Dictionary<string, List<FuncSignature>> singleFunctions, IPlatformTypesProvider typesProvider, ErrorsBag? errorsBag = null)
 		{
 			_currentNameSpace = currentNamespcae;
 			_usings = usings;
 			_classes = classes;
 			_singleFunctions = singleFunctions;
 			_typesProvider = typesProvider;
+			_errorsBag = errorsBag;
 		}
 
 		private TypeDesc FindTypeForDeclaring(TypeDeclaring typeDecl, string? currentClassName)
@@ -62,6 +65,24 @@ namespace EvolZero.Parsing
 			return type;
 		}
 
+
+		private static bool SameSignature(Argument[] left, bool leftInfArgs, Argument[] right, bool rightInfArgs)
+		{
+			if (leftInfArgs != rightInfArgs) return false;
+			if (left.Length != right.Length) return false;
+			for (int i = 0; i < left.Length; i++)
+			{
+				if (!left[i].Declaring.Equals(right[i].Declaring)) return false;
+			}
+			return true;
+		}
+
+		private static string FormatSignature(string name, Argument[] args, bool infArgs)
+		{
+			var parts = args.Select(a => a.Declaring.ToString());
+			var inf = infArgs ? "infargs " : "";
+			return $"{name}({inf}{string.Join(", ", parts)})";
+		}
 		private void ConstructorsAnalyze(List<ConstructorSignature> constructorsList, TypeDesc currentClass)
 		{
 			foreach (var ctor in constructorsList)
@@ -98,7 +119,18 @@ namespace EvolZero.Parsing
 				}
 
 				var voidType = new TypeSpec(_existsClasses["void"]);
-				currentClass.Constructors.Add(new ConstructorDesc(arguments.ToArray(), ctor.Access, lifetimes, currentClass, voidType));
+				var ctorDesc = new ConstructorDesc(arguments.ToArray(), ctor.Access, lifetimes, currentClass, voidType);
+
+				bool duplicate = currentClass.Constructors.Any(x => SameSignature(x.Arguments, x.IsInfArgs, ctorDesc.Arguments, ctorDesc.IsInfArgs));
+				if (duplicate)
+				{
+					_errorsBag?.AddError("Semantic", "M002",
+						$"Конструктор с такой сигнатурой уже объявлен в классе {currentClass.Name}: {FormatSignature(currentClass.Name, ctorDesc.Arguments, ctorDesc.IsInfArgs)}",
+						ctor.Pos);
+					continue;
+				}
+
+				currentClass.Constructors.Add(ctorDesc);
 			}
 		}
 
@@ -107,6 +139,14 @@ namespace EvolZero.Parsing
 			var voidType = new TypeSpec(_existsClasses["void"]);
 			foreach (var dtor in destructorsList)
 			{
+				if (currentClass.Destructors.Count > 0)
+				{
+					_errorsBag?.AddError("Semantic", "M005",
+						$"Деструктор уже объявлен в классе {currentClass.Name}",
+						dtor.Pos);
+					continue;
+				}
+
 				string funcName = $"{currentClass.Name}_dtor";
 				currentClass.Destructors.Add(new DestructorDesc(dtor.Access, currentClass, voidType));
 			}
@@ -146,8 +186,22 @@ namespace EvolZero.Parsing
 					funcList.Add(funcDesc);
 				}
 
-				// TODO: сделать проверку на дубликаты методов
-				listToAdd.Add(funcsKey, funcList.ToArray());
+				var unique = new List<MethodDesc>();
+				for (int i = 0; i < funcList.Count; i++)
+				{
+					var method = funcList[i];
+					if (unique.Any(x => SameSignature(x.Arguments, x.IsInfArgs, method.Arguments, method.IsInfArgs)))
+					{
+						var src = rawFunctionsList[funcsKey][i];
+						_errorsBag?.AddError("Semantic", "M003",
+							$"Метод с такой сигнатурой уже объявлен в классе {currentClass.Name}: {FormatSignature(method.Name, method.Arguments, method.IsInfArgs)}",
+							src.Pos);
+						continue;
+					}
+					unique.Add(method);
+				}
+
+				listToAdd.Add(funcsKey, unique.ToArray());
 			}
 		}
 
@@ -185,8 +239,22 @@ namespace EvolZero.Parsing
 					funcList.Add(funcDesc);
 				}
 
-				// TODO: сделать проверку на дубликаты методов
-				listToAdd.Add(funcsKey, funcList.ToArray());
+				var unique = new List<FuncDesc>();
+				for (int i = 0; i < funcList.Count; i++)
+				{
+					var func = funcList[i];
+					if (unique.Any(x => SameSignature(x.Arguments, x.IsInfArgs, func.Arguments, func.IsInfArgs)))
+					{
+						var src = rawFunctionsList[funcsKey][i];
+						_errorsBag?.AddError("Semantic", "M004",
+							$"Функция с такой сигнатурой уже объявлена: {FormatSignature(func.Name, func.Arguments, func.IsInfArgs)}",
+							src.Pos);
+						continue;
+					}
+					unique.Add(func);
+				}
+
+				listToAdd.Add(funcsKey, unique.ToArray());
 			}
 		}
 

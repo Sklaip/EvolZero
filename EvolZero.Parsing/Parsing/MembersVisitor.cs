@@ -147,7 +147,7 @@ namespace EvolZero.Parsing
 			var lifetimesContext = context.lifetimesDecl();
 			List<LifetimeDecl>? lifetimes = ParseLifetimesDecl(lifetimesContext);
 
-			functions.Add(new FuncSignature(funcName, typeSpec, parameters, [], access, lifetimes));
+			functions.Add(new FuncSignature(funcName, typeSpec, parameters, [], access, lifetimes, GetPosition(context)));
 
 			return null;
 		}
@@ -181,7 +181,7 @@ namespace EvolZero.Parsing
 				funcsList[funcName] = functions;
 			}
 
-			functions.Add(new FuncSignature(funcName, typeSpec, parameters, modifers, access, []));
+			functions.Add(new FuncSignature(funcName, typeSpec, parameters, modifers, access, [], GetPosition(context)));
 
 			return null;
 		}
@@ -214,7 +214,7 @@ namespace EvolZero.Parsing
 				throw new NotImplementedException(); // тут ошибка что лайфтаймы можно определять только для аргументов функций, this и return
 			}
 
-			_currentClassConstructors.Add(new ConstructorSignature(parameters, [], access, lifetimes));
+			_currentClassConstructors.Add(new ConstructorSignature(parameters, [], access, lifetimes, GetPosition(context)));
 
 			return null;
 		}
@@ -225,7 +225,7 @@ namespace EvolZero.Parsing
 
 			AccessModifier access = ParsingCommon.ParseAccessModifier(context.accessModifier(), isClassMember: true);
 
-			_currentClassDestructors.Add(new DestructorSignature([], access));
+			_currentClassDestructors.Add(new DestructorSignature([], access, GetPosition(context)));
 
 			return null;
 		}

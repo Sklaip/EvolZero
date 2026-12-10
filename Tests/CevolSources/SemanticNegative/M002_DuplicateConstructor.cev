@@ -1,0 +1,14 @@
+namespace SemanticNegative;
+
+class StrctHolder
+{
+	public int Index = 8427;
+
+	public ctor()
+	{
+	}
+
+	public ctor()
+	{
+	}
+}
