@@ -1,0 +1,103 @@
+namespace Program;
+
+extern infargs int printf(ref byte ptr);
+
+class IntWrapper
+{
+	public ref int BorrowInt;
+	public int Id;
+
+	public ctor(ref int borrowInt, int id) lifetimes(borrowInt >= this)
+	{
+		Id = id;
+		ref BorrowInt = borrowInt;
+	}
+
+	public ctor(ref int borrowInt) lifetimes(borrowInt >= this)
+	{
+		Id = borrowInt;
+		ref BorrowInt = borrowInt;
+	}
+
+	public ref int GetBorrowInt() lifetimes(this >= return)
+	{
+		return ref BorrowInt;
+	}
+
+	public dtor()
+	{
+		int value = BorrowInt;
+		printf(ref "[dtor] IntWrapper(BorrowInt=%d, Id=%d)\n", value, Id);
+	}
+}
+
+class DoubleIntWrapper
+{
+	public refo IntWrapper OwnWrapper;
+	public ref IntWrapper BorrowWrapper;
+	public ref int BorrowWrapperValue;
+
+	public ctor(refo IntWrapper ownWrapper, ref IntWrapper borrowWrapper) lifetimes(ownWrapper >= this, borrowWrapper >= this)
+	{
+		ref BorrowWrapper = borrowWrapper;
+
+		refo OwnWrapper = ownWrapper;
+		ref BorrowWrapperValue = OwnWrapper.GetBorrowInt();
+	}
+
+	public ctor(refo IntWrapper ownWrapper) lifetimes(ownWrapper >= this)
+	{
+		refo OwnWrapper = ownWrapper;
+		ref BorrowWrapper = OwnWrapper;
+
+		ref BorrowWrapperValue = BorrowWrapper.GetBorrowInt();
+	}
+
+	public dtor()
+	{
+		int value = BorrowWrapperValue;
+		printf(ref "[dtor] DoubleIntWrapper(%d)\n", value);
+	}
+}
+
+class DoubleIntWrapperBuilder
+{
+	public ref int BorrowInt;
+
+	public ctor(ref int borrowInt) lifetimes(borrowInt >= this)
+	{
+		ref BorrowInt = borrowInt;
+	}
+
+	public refo DoubleIntWrapper Build() lifetimes(this >= return)
+	{
+		return new DoubleIntWrapper(new IntWrapper(ref BorrowInt));
+	}
+
+	public dtor()
+	{
+		int value = BorrowInt;
+		printf(ref "[dtor] DoubleIntWrapperBuilder(%d)\n", value);
+	}
+}
+
+void CreateLinkByCallMethodTestIncreasing()
+{
+	if (1 == 1)
+	{
+		int outerNum = 100;
+		refo DoubleIntWrapperBuilder builder = new DoubleIntWrapperBuilder(loc outerNum);
+		refo DoubleIntWrapper doubleWrapper = builder.Build();
+
+		if (1 == 1)
+		{
+			refo DoubleIntWrapperBuilder builder2 = builder; //LT010
+		}
+	}
+}
+
+int main()
+{
+	CreateLinkByCallMethodTestIncreasing();
+	return 0;
+}

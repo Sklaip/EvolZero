@@ -513,10 +513,10 @@ public sealed class LifetimeAnalyzerPositiveTests : IDisposable
 			"Worker inner via GetInnerWrapper: 7",
 			"Exchanged via Worker.TookIntWrapperToReturn: 11",
 			"[dtor] IntWrapper(BorrowInt=11, Id=11)",
-			"[dtor] Worker(Inner=7)",
-			"[dtor] IntWrapper(BorrowInt=7, Id=7)",
 			"[dtor] IntWrapperHolder(Index=7, Content=22)",
 			"[dtor] IntWrapper(BorrowInt=22, Id=22)",
+			"[dtor] Worker(Inner=7)",
+			"[dtor] IntWrapper(BorrowInt=7, Id=7)",
 		}, TestAssertions.NormalizeLines(result.StandardOutput));
 	}
 

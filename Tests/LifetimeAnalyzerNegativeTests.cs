@@ -390,6 +390,27 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 			new ExpectedDiagnostic("LT002", 23));
 	}
 
+	[Fact]
+	public void CreateLinkByCallMethodIncreasing_MoveAliasedBuilder_FailsWithLT010()
+	{
+		// builder уже связан с результатом Build(); повторное перемещение builder в новую owner-ссылку запрещено.
+		TestAssertions.AssertCompilationFails(_compiler, "LifetimeAnalyzerNegative",
+			"LT010_CreateLinkByCallMethodIncreasing_MoveAliasedBuilder.cev",
+			new ExpectedDiagnostic("LT010", 94));
+	}
+
+	[Fact]
+	public void CreateLinkByCallMethodDecreasing_BuildAliasAndSink_FailsWithLT002_LT010_LT002()
+	{
+		// Возврат/присваивание результата Build() с borrow из внешнего scope, затем move алиаснутого sink,
+		// затем присваивание ref из более короткоживущего scope в более длинный.
+		TestAssertions.AssertCompilationFails(_compiler, "LifetimeAnalyzerNegative",
+			"LT002_LT010_CreateLinkByCallMethodDecreasing_BuildAliasAndSink.cev",
+			new ExpectedDiagnostic("LT002", 115),
+			new ExpectedDiagnostic("LT010", 122),
+			new ExpectedDiagnostic("LT002", 127));
+	}
+
 	public void Dispose()
 	{
 		_compiler.Dispose();
