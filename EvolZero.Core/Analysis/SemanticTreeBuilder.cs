@@ -16,6 +16,7 @@ namespace EvolZero.Core.Analysis
 		private readonly MembersFinder _membersFinder;
 		private readonly TypeAnalyzer _typeAnalyzer;
 		private readonly MembersRefsManager _refsManager;
+		private readonly BasicSemanticsValidator _semanticsValidator;
 		private readonly ErrorsBag _errorsBag;
 
 		private Stack<CodeBlock> _blocks = new();
@@ -59,11 +60,12 @@ namespace EvolZero.Core.Analysis
 			}
 		}
 
-		public SemanticTreeBuilder(MembersFinder membersFinder, TypeAnalyzer typeAnalyzer, MembersRefsManager refsManager, ErrorsBag errorsBag)
+		public SemanticTreeBuilder(MembersFinder membersFinder, TypeAnalyzer typeAnalyzer, MembersRefsManager refsManager, BasicSemanticsValidator semanticsValidator, ErrorsBag errorsBag)
 		{
 			_membersFinder = membersFinder;
 			_typeAnalyzer = typeAnalyzer;
 			_refsManager = refsManager;
+			_semanticsValidator = semanticsValidator;
 			_errorsBag = errorsBag;
 		}
 
@@ -121,29 +123,10 @@ namespace EvolZero.Core.Analysis
 
 		private void EnterToMethod(CodeBlock block, ClassStatement currentClass, string funcName, List<(TypeSpec Type, string Name)> parameters)
 		{
-			MethodDesc? methodDesc = null;
-
-			_membersFinder.SetCurrentType(currentClass.TypeDesc);
-
-			var functions = _membersFinder.FindMethod(currentClass.TypeDesc, funcName);
-			if (functions == null)
-			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "A function with that name was not found", CurrentPosition);
-
-				var funcStub = new FuncDesc(new TypeSpec(_membersFinder.FindType("void")), "", [], false, AccessModifier.Public, []);
-				var stubStm = new FunctionStatement(funcStub, [], CurrentPosition);
-				_blocks.Push(new CodeBlock(stubStm, [], [], [], stubStm, currentClass));
-				return;
-			}
-
-			methodDesc = _typeAnalyzer.FindSuitableFunction(functions, parameters.Select(x => x.Type), null, out _);
-
-			_membersFinder.ClearCurrentType();
+			MethodDesc? methodDesc = _semanticsValidator.LoadMethodDesc(currentClass, funcName, parameters, CurrentPosition);
 
 			if (methodDesc == null)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Function overload with specified arguments could not be found", CurrentPosition);
-
 				var funcStub = new FuncDesc(new TypeSpec(_membersFinder.FindType("void")), "", [], false, AccessModifier.Public, []);
 				var stubStm = new FunctionStatement(funcStub, [], CurrentPosition);
 				_blocks.Push(new CodeBlock(stubStm, [], [], [], stubStm, currentClass));
@@ -169,17 +152,7 @@ namespace EvolZero.Core.Analysis
 
 		private void EnterToSingleFunction(CodeBlock block, string funcName, List<(TypeSpec Type, string Name)> parameters)
 		{
-			FuncDesc? funcDesc = null;
-			var functions = _membersFinder.FindFunction(funcName);
-			if (functions == null)
-			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "A function with that name was not found", CurrentPosition);
-				var stubStm = new FunctionStatement(null!, [], CurrentPosition);
-				_blocks.Push(new CodeBlock(stubStm, [], [], [], stubStm, null));
-				return;
-			}
-
-			funcDesc = _typeAnalyzer.FindSuitableFunction(functions, parameters.Select(x => x.Type), null, out _);
+			FuncDesc? funcDesc = _semanticsValidator.LoadFuncDesc(funcName, parameters, CurrentPosition);
 
 			if (funcDesc == null)
 			{

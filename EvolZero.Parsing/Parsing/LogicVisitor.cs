@@ -29,7 +29,8 @@ namespace EvolZero.Parsing
 		public LogicVisitor(MembersFinder membersFinder, MembersRefsManager refsManager, ErrorsBag errorsBag, string currentFile)
 		{
 			_typeAnalyzer = new TypeAnalyzer(membersFinder);
-			_semanticAnalyzer = new SemanticTreeBuilder(membersFinder, _typeAnalyzer, refsManager, errorsBag);
+			var semanticValidator = new BasicSemanticsValidator(membersFinder, _typeAnalyzer, errorsBag);
+			_semanticAnalyzer = new SemanticTreeBuilder(membersFinder, _typeAnalyzer, refsManager, semanticValidator, errorsBag);
 			_membersFinder = membersFinder;
 			_currentFile = currentFile;
 		}
