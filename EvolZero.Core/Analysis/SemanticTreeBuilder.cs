@@ -156,7 +156,6 @@ namespace EvolZero.Core.Analysis
 
 			if (funcDesc == null)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Function overload with specified arguments could not be found", CurrentPosition);
 				var stubStm = new FunctionStatement(null!, [], CurrentPosition);
 				_blocks.Push(new CodeBlock(stubStm, [], [], [], stubStm, null));
 				return;
@@ -197,35 +196,12 @@ namespace EvolZero.Core.Analysis
 			CodeBlock block = _blocks.Peek();
 			var currentClass = block.CurrentClass;
 
-			ConstructorDesc? ctorDesc = null;
-			bool errorOccured = true;
-			try
+			ConstructorDesc? ctorDesc = _semanticsValidator.LoadConstructorDesc(currentClass, parameters, CurrentPosition);
+			if (ctorDesc == null)
 			{
-				if (currentClass == null)
-				{
-					_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Declaring a constructor outside of a class is not allowed", CurrentPosition);
-					return;
-				}
-
-				var constructors = _membersFinder.FindConstructors(currentClass.TypeDesc);
-
-				ctorDesc = _typeAnalyzer.FindSuitableConstructor(null, constructors, parameters.Select(x => x.Type));
-
-				if (ctorDesc == null)
-				{
-					_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Constructor with specified arguments could not be found", CurrentPosition);
-					return;
-				}
-
-				errorOccured = false;
-			}
-			finally
-			{
-				if (errorOccured)
-				{
-					var stubStm = new ConstructorStatement(null!, [], new TypeSpec(_membersFinder.FindType("void")), CurrentPosition);
-					_blocks.Push(new CodeBlock(stubStm, [], [], [], stubStm, currentClass));
-				}
+				var stubStm = new ConstructorStatement(null!, [], new TypeSpec(_membersFinder.FindType("void")), CurrentPosition);
+				_blocks.Push(new CodeBlock(stubStm, [], [], [], stubStm, currentClass));
+				return;
 			}
 
 			var childs = new List<ILogicModel>();
@@ -250,35 +226,12 @@ namespace EvolZero.Core.Analysis
 			CodeBlock block = _blocks.Peek();
 			var currentClass = block.CurrentClass;
 
-			DestructorDesc? dtorDesc = null;
-			bool errorOccured = true;
-
-			try
+			DestructorDesc? dtorDesc = _semanticsValidator.LoadDestructorDesc(currentClass, CurrentPosition);
+			if (dtorDesc == null)
 			{
-				if (currentClass == null)
-				{
-					_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Declaring a constructor outside of a class is not allowed", CurrentPosition);
-					return;
-				}
-
-				var destructors = _membersFinder.FindDesctructors(currentClass.TypeDesc);
-				dtorDesc = _typeAnalyzer.FindSuitableDestructor(null, destructors);
-
-				if (dtorDesc == null)
-				{
-					_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Destructor with specified arguments could not be found", CurrentPosition);
-					return;
-				}
-
-				errorOccured = false;
-			}
-			finally
-			{
-				if (errorOccured)
-				{
-					var stubStm = new DestructorStatement(null!, [], new TypeSpec(_membersFinder.FindType("void")), CurrentPosition);
-					_blocks.Push(new CodeBlock(stubStm, [], [], [], stubStm, currentClass));
-				}
+				var stubStm = new DestructorStatement(null!, [], new TypeSpec(_membersFinder.FindType("void")), CurrentPosition);
+				_blocks.Push(new CodeBlock(stubStm, [], [], [], stubStm, currentClass));
+				return;
 			}
 
 			var childs = new List<ILogicModel>();
@@ -311,19 +264,12 @@ namespace EvolZero.Core.Analysis
 
 			if (CheckStubForError(condition)) return;
 
-			if (condition.ResultTypeSpec.Type != TypeNameToTypeDesc("bool"))
-			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "The expression passed to 'if' must be of type bool", CurrentPosition);
-			}
+			_semanticsValidator.HandleIfStatementArgument(condition, CurrentPosition);
 		}
 
 		public void EnterToElseIfBlock(Statement ifStatement, Expression condition)
 		{
-			var parent = ifStatement as IfStatement;
-			if (parent == null)
-			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Блок else if должен соответствовать блоку if", CurrentPosition);
-			}
+			var parent = _semanticsValidator.HandleIfElseStatement(ifStatement, condition, CurrentPosition);
 
 			var childs = new List<ILogicModel>();
 			var statement = new IfStatement(childs, condition, CurrentPosition);
@@ -340,31 +286,17 @@ namespace EvolZero.Core.Analysis
 
 			_blocks.Push(new CodeBlock(statement, childs, variables, classFields, currentFunction, currentClass));
 
-			if (CheckStubForError(condition)) return;
-
-			if (condition.ResultTypeSpec.Type != TypeNameToTypeDesc("bool"))
-			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "The expression passed to 'if' must be of type bool", CurrentPosition);
-			}
+			if (CheckStubForError(condition)) return;			
 		}
 
 		public void EnterToElseBlock(Statement ifStatement)
 		{
-			var parent = ifStatement as IfStatement;
-			if (parent == null)
-			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Блок else if должен соответствовать блоку if", CurrentPosition);
-			}
+			var parent = _semanticsValidator.HandleElseStatement(ifStatement, CurrentPosition);
 
 			var childs = new List<ILogicModel>();
 			var statement = new BlockStatement(childs, CurrentPosition);
 
 			CodeBlock block = _blocks.Peek();
-
-			if (parent?.ElseStatement != null)
-			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Блоку if должен соответствовать один блок else", CurrentPosition);
-			}
 
 			if (parent != null)
 				parent.ElseStatement = statement;
@@ -399,10 +331,7 @@ namespace EvolZero.Core.Analysis
 
 			if (CheckStubForError(condition)) return;
 
-			if (condition.ResultTypeSpec.Type != TypeNameToTypeDesc("bool"))
-			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "The expression passed to 'while' must be of type bool", CurrentPosition);
-			}
+			_semanticsValidator.HandleWhileStatementArgument(condition, CurrentPosition);
 		}
 
 		public void EnterUnsafeBlock()
@@ -473,12 +402,7 @@ namespace EvolZero.Core.Analysis
 				return;
 
 			returnResult = AutoDereferenceIfPointer(returnResult, true);
-
-			if (!_typeAnalyzer.CheckTypeMatching(currentFunction.ReturnType, returnResult.ResultTypeSpec, out bool needCast))
-			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Invalid return type", CurrentPosition);
-				return;
-			}
+			bool needCast = _semanticsValidator.CheeckNeedCastReturnResult(currentFunction, returnResult, CurrentPosition);
 
 			if (needCast && (returnResult.ResultTypeSpec.Type is IntegerTypeDesc or FloatTypeDesc))
 			{
@@ -495,13 +419,12 @@ namespace EvolZero.Core.Analysis
 			CheckInitializable(args);
 			var arguments = args.Select(x => AutoDereferenceIfPointer(x, true)).ToArray();
 
-			// TODO: внутри класса при вызове метода выдавать ошибку если сигнатура вызываемого метода пересекается с сигнатурой какой-то внешней функции
-			var functions = _membersFinder.FindFunction(name);
-			if (functions == null)
-			{
-				CodeBlock block = _blocks.Peek();
-				var currentClass = block.CurrentClass?.TypeDesc;
+			CodeBlock block = _blocks.Peek();
+			FuncDesc? funcDesc = _semanticsValidator.LoadFuncDescToCall(name, arguments, block.CurrentClass, out TypeSpec?[] casts, CurrentPosition);
 
+			if (funcDesc == null)
+			{
+				var currentClass = block.CurrentClass?.TypeDesc;
 				if (currentClass == null)
 				{
 					_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", $"Функция с именем {name} не существует в данном контексте.", CurrentPosition);
@@ -510,14 +433,6 @@ namespace EvolZero.Core.Analysis
 
 				var thisGetting = new AppealToThisExpression(currentClass, CurrentPosition);
 				return CallClassMethod(name, thisGetting, args);
-			}
-
-			FuncDesc? funcDesc = _typeAnalyzer.FindSuitableFunction(functions, arguments.Select(x => x.ResultTypeSpec), null, out TypeSpec?[] casts);
-
-			if (funcDesc == null)
-			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", $"Отсутствует перегрузка функции {name} с требуемыми аргументами.", CurrentPosition);
-				return new StubForErrorExpression(CurrentPosition);
 			}
 
 			if (!ValidateReferenceQualifiers(arguments, funcDesc.Arguments))
@@ -541,30 +456,17 @@ namespace EvolZero.Core.Analysis
 			CheckInitializable(args);
 
 			var arguments = args.Select(x => AutoDereferenceIfPointer(x, true)).ToArray();
+			var methodDesc = _semanticsValidator.LoadMethodDescToCall(name, instanceGetting, arguments, out TypeSpec?[] casts, CurrentPosition);
 
-			// TODO: проверить instanceGetting на валидность
-			var funcs = _membersFinder.FindMethod(instanceGetting.ResultTypeSpec.Type, name);
-			if (funcs == null)
+			if (methodDesc == null)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB",
-					$"Метод класса {instanceGetting.ResultTypeSpec.Type.Name} с именем {name} не существует в данном контексте.", CurrentPosition);
 				return new StubForErrorExpression(CurrentPosition);
 			}
 
-			var funcDesc = _typeAnalyzer.FindSuitableFunction(funcs, arguments.Select(x => x.ResultTypeSpec),
-				instanceGetting.ResultTypeSpec, out TypeSpec?[] casts);
-
-			if (funcDesc == null)
-			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB",
-					$"У класса {instanceGetting.ResultTypeSpec.Type.Name} отсутствует перегрузка метода {name} с требуемыми аргументами.", CurrentPosition);
-				return new StubForErrorExpression(CurrentPosition);
-			}
-
-			if (!ValidateReferenceQualifiers(arguments, funcDesc.Arguments))
+			if (!ValidateReferenceQualifiers(arguments, methodDesc.Arguments))
 				return new StubForErrorExpression(CurrentPosition);
 
-			_refsManager.AddFuncIfGeneric(funcDesc, instanceGetting.ResultTypeSpec);
+			_refsManager.AddFuncIfGeneric(methodDesc, instanceGetting.ResultTypeSpec);
 
 			Expression[] realArgs = new Expression[arguments.Length];
 			var instanceGetter = instanceGetting.ResultTypeSpec.IsRef ?
@@ -585,7 +487,7 @@ namespace EvolZero.Core.Analysis
 				}
 			}
 
-			return new CallMethodExpression(instanceGetter, realArgs, funcDesc, CurrentPosition);
+			return new CallMethodExpression(instanceGetter, realArgs, methodDesc, CurrentPosition);
 		}
 
 		public Expression CreateObject(TypeSpec type, Expression[]? args, Expression? objInitializer, bool inHeap)
