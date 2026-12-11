@@ -1,0 +1,8 @@
+namespace SemanticNegative;
+
+class A
+{
+	public void Foo(int x) lifetimes (x >= return)
+	{
+	}
+}

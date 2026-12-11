@@ -145,7 +145,9 @@ namespace EvolZero.Parsing
 			}
 
 			var lifetimesContext = context.lifetimesDecl();
-			List<LifetimeDecl>? lifetimes = ParseAndValidateLifetimes(lifetimesContext, parameters);
+			bool isMethod = _currentClassFunctions != null;
+			bool isVoid = typeSpec.TypeName == "void" && typeSpec.Qualifiers.Length == 0;
+			List<LifetimeDecl>? lifetimes = ParseAndValidateLifetimes(lifetimesContext, parameters, allowThis: isMethod, allowReturn: !isVoid);
 
 			functions.Add(new FuncSignature(funcName, typeSpec, parameters, [], access, lifetimes, GetPosition(context)));
 
@@ -201,7 +203,7 @@ namespace EvolZero.Parsing
 
 			AccessModifier access = ParsingCommon.ParseAccessModifier(context.accessModifier(), isClassMember: true);
 
-			List<LifetimeDecl>? lifetimes = ParseAndValidateLifetimes(context.lifetimesDecl(), parameters);
+			List<LifetimeDecl>? lifetimes = ParseAndValidateLifetimes(context.lifetimesDecl(), parameters, allowThis: true, allowReturn: false);
 
 			_currentClassConstructors.Add(new ConstructorSignature(parameters, [], access, lifetimes, GetPosition(context)));
 
@@ -221,10 +223,10 @@ namespace EvolZero.Parsing
 
 		public List<LifetimeDecl>? ParseLifetimesDecl(LifetimesDeclContext? context)
 		{
-			return ParseAndValidateLifetimes(context, null);
+			return ParseAndValidateLifetimes(context, null, allowThis: true, allowReturn: true);
 		}
 
-		public List<LifetimeDecl>? ParseAndValidateLifetimes(LifetimesDeclContext? context, List<(TypeDeclaring Type, string Name)>? parameters)
+		public List<LifetimeDecl>? ParseAndValidateLifetimes(LifetimesDeclContext? context, List<(TypeDeclaring Type, string Name)>? parameters, bool allowThis, bool allowReturn)
 		{
 			if (context == null) return null;
 
@@ -255,6 +257,18 @@ namespace EvolZero.Parsing
 				if (right.KeyType == LifetimeDecl.KeyType.Var && (parameters == null || !parameters.Any(p => p.Name == right.VarName)))
 				{
 					_errorsBag.AddError("Semantic", "M006", $"Неизвестный аргумент '{right.VarName}' в объявлении lifetimes", pos);
+					invalid = true;
+				}
+
+				if (!allowThis && (left.KeyType == LifetimeDecl.KeyType.This || right.KeyType == LifetimeDecl.KeyType.This))
+				{
+					_errorsBag.AddError("Semantic", "M008", "Связь с 'this' допустима только в методах/конструкторах класса", pos);
+					invalid = true;
+				}
+
+				if (!allowReturn && (left.KeyType == LifetimeDecl.KeyType.Return || right.KeyType == LifetimeDecl.KeyType.Return))
+				{
+					_errorsBag.AddError("Semantic", "M009", "Связь с 'return' недопустима для void-функций/методов и конструкторов", pos);
 					invalid = true;
 				}
 

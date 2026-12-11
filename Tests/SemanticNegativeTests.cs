@@ -62,5 +62,33 @@ public sealed class SemanticNegativeTests : IDisposable
 			_compiler, "SemanticNegative", "M007_SelfLifetime.cev", new ExpectedDiagnostic("M007", 5));
 	}
 
+	[Fact]
+	public void ThisInFreeFunction_FailsWithM008()
+	{
+		TestAssertions.AssertCompilationFails(
+			_compiler, "SemanticNegative", "M008_ThisInFreeFunction.cev", new ExpectedDiagnostic("M008", 3));
+	}
+
+	[Fact]
+	public void ReturnInVoidFunction_FailsWithM009()
+	{
+		TestAssertions.AssertCompilationFails(
+			_compiler, "SemanticNegative", "M009_ReturnInVoidFunction.cev", new ExpectedDiagnostic("M009", 3));
+	}
+
+	[Fact]
+	public void ReturnInVoidMethod_FailsWithM009()
+	{
+		TestAssertions.AssertCompilationFails(
+			_compiler, "SemanticNegative", "M009_ReturnInVoidMethod.cev", new ExpectedDiagnostic("M009", 5));
+	}
+
+	[Fact]
+	public void ReturnInConstructor_FailsWithM009()
+	{
+		TestAssertions.AssertCompilationFails(
+			_compiler, "SemanticNegative", "M009_ReturnInConstructor.cev", new ExpectedDiagnostic("M009", 5));
+	}
+
 	public void Dispose() => _compiler.Dispose();
 }

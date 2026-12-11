@@ -1,0 +1,8 @@
+namespace SemanticNegative;
+
+class A
+{
+	public ctor(int a) lifetimes (a >= return)
+	{
+	}
+}

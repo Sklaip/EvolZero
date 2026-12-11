@@ -1,0 +1,5 @@
+namespace SemanticNegative;
+
+void Foo(int x) lifetimes (x >= return)
+{
+}
