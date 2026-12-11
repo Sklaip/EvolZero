@@ -36,9 +36,9 @@ class StubForMethods
 		return new Strct(loc num); //LT002
 	}
 
-	public void CheckReturnRequirement2(refo Strct content) lifetimes(content >= return) //LT016
+	public refo Strct CheckReturnRequirement2(refo Strct content) lifetimes(content >= return) //LT016
 	{
-
+		return new Strct(loc xer);
 	}
 }
 

@@ -319,6 +319,7 @@ public sealed class LifetimeAnalyzerNegativeTests : IDisposable
 		TestAssertions.AssertCompilationFails(_compiler, "LifetimeAnalyzerNegative",
 			"LT002_LT016_ReturnLocalAndMissingOwnershipTransfer.cev",
 			new ExpectedDiagnostic("LT002", 36),
+			new ExpectedDiagnostic("LT002", 41),
 			new ExpectedDiagnostic("LT016", 39));
 	}
 
