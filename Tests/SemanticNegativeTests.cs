@@ -27,5 +27,40 @@ public sealed class SemanticNegativeTests : IDisposable
 			_compiler, "SemanticNegative", "M004_DuplicateFunction.cev", new ExpectedDiagnostic("M004", 8));
 	}
 
+	[Fact]
+	public void UnknownLifetimeArgInCtor_FailsWithM006()
+	{
+		TestAssertions.AssertCompilationFails(
+			_compiler, "SemanticNegative", "M006_UnknownLifetimeArgCtor.cev", new ExpectedDiagnostic("M006", 12));
+	}
+
+	[Fact]
+	public void UnknownLifetimeArgInFunction_FailsWithM006()
+	{
+		TestAssertions.AssertCompilationFails(
+			_compiler, "SemanticNegative", "M006_UnknownLifetimeArgFunc.cev", new ExpectedDiagnostic("M006", 3));
+	}
+
+	[Fact]
+	public void ConflictingLifetime_FailsWithM007()
+	{
+		TestAssertions.AssertCompilationFails(
+			_compiler, "SemanticNegative", "M007_ConflictingLifetime.cev", new ExpectedDiagnostic("M007", 5));
+	}
+
+	[Fact]
+	public void DuplicateLifetime_FailsWithM007()
+	{
+		TestAssertions.AssertCompilationFails(
+			_compiler, "SemanticNegative", "M007_DuplicateLifetime.cev", new ExpectedDiagnostic("M007", 5));
+	}
+
+	[Fact]
+	public void SelfLifetime_FailsWithM007()
+	{
+		TestAssertions.AssertCompilationFails(
+			_compiler, "SemanticNegative", "M007_SelfLifetime.cev", new ExpectedDiagnostic("M007", 5));
+	}
+
 	public void Dispose() => _compiler.Dispose();
 }

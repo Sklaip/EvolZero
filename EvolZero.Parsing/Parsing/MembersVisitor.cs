@@ -145,7 +145,7 @@ namespace EvolZero.Parsing
 			}
 
 			var lifetimesContext = context.lifetimesDecl();
-			List<LifetimeDecl>? lifetimes = ParseLifetimesDecl(lifetimesContext);
+			List<LifetimeDecl>? lifetimes = ParseAndValidateLifetimes(lifetimesContext, parameters);
 
 			functions.Add(new FuncSignature(funcName, typeSpec, parameters, [], access, lifetimes, GetPosition(context)));
 
@@ -201,18 +201,7 @@ namespace EvolZero.Parsing
 
 			AccessModifier access = ParsingCommon.ParseAccessModifier(context.accessModifier(), isClassMember: true);
 
-			List<LifetimeDecl>? lifetimes = ParseLifetimesDecl(context.lifetimesDecl());
-
-			bool error = lifetimes != null &&
-						lifetimes.Any(x => (x.LeftKey.KeyType == LifetimeDecl.KeyType.Var
-												&& (parameters == null || !parameters.Any(p => p.Name == x.LeftKey.VarName))) ||
-											(x.RightKey.KeyType == LifetimeDecl.KeyType.Var
-												&& (parameters == null || !parameters.Any(p => p.Name == x.RightKey.VarName))));
-
-			if (error)
-			{
-				throw new NotImplementedException(); // тут ошибка что лайфтаймы можно определять только для аргументов функций, this и return
-			}
+			List<LifetimeDecl>? lifetimes = ParseAndValidateLifetimes(context.lifetimesDecl(), parameters);
 
 			_currentClassConstructors.Add(new ConstructorSignature(parameters, [], access, lifetimes, GetPosition(context)));
 
@@ -232,23 +221,85 @@ namespace EvolZero.Parsing
 
 		public List<LifetimeDecl>? ParseLifetimesDecl(LifetimesDeclContext? context)
 		{
+			return ParseAndValidateLifetimes(context, null);
+		}
+
+		public List<LifetimeDecl>? ParseAndValidateLifetimes(LifetimesDeclContext? context, List<(TypeDeclaring Type, string Name)>? parameters)
+		{
 			if (context == null) return null;
 
 			var res = new List<LifetimeDecl>();
 			var lifetimes = context?.lifetimesArgs()?.lifetimeDecl();
 			if (lifetimes == null) return res;
 
+			var seen = new HashSet<string>();
+			var seenReverse = new HashSet<string>();
+
 			foreach (var lifetime in lifetimes)
 			{
-				var left = lifetime.lifetimeMember(0);
-				var right = lifetime.lifetimeMember(1);
+				var leftCtx = lifetime.lifetimeMember(0);
+				var rightCtx = lifetime.lifetimeMember(1);
 
-				if (left == null || right == null) throw new NotImplementedException();
+				if (leftCtx == null || rightCtx == null) throw new NotImplementedException();
 
-				res.Add(new LifetimeDecl(ParseLifetimeMember(left), ParseLifetimeMember(right)));
+				var left = ParseLifetimeMember(leftCtx);
+				var right = ParseLifetimeMember(rightCtx);
+				var pos = GetPosition(lifetime);
+
+				bool invalid = false;
+				if (left.KeyType == LifetimeDecl.KeyType.Var && (parameters == null || !parameters.Any(p => p.Name == left.VarName)))
+				{
+					_errorsBag.AddError("Semantic", "M006", $"Неизвестный аргумент '{left.VarName}' в объявлении lifetimes", pos);
+					invalid = true;
+				}
+				if (right.KeyType == LifetimeDecl.KeyType.Var && (parameters == null || !parameters.Any(p => p.Name == right.VarName)))
+				{
+					_errorsBag.AddError("Semantic", "M006", $"Неизвестный аргумент '{right.VarName}' в объявлении lifetimes", pos);
+					invalid = true;
+				}
+
+				if (invalid) continue;
+
+				string leftKey = KeyToString(left);
+				string rightKey = KeyToString(right);
+				string pair = leftKey + ">=" + rightKey;
+				string reverse = rightKey + ">=" + leftKey;
+
+				if (leftKey == rightKey)
+				{
+					_errorsBag.AddError("Semantic", "M007", $"Некорректное условие lifetimes: '{leftKey} >= {rightKey}' (самоссылка)", pos);
+					continue;
+				}
+
+				if (seen.Contains(pair) || seenReverse.Contains(pair))
+				{
+					_errorsBag.AddError("Semantic", "M007", $"Дублирующееся условие lifetimes: '{leftKey} >= {rightKey}'", pos);
+					continue;
+				}
+
+				if (seen.Contains(reverse) || seenReverse.Contains(reverse))
+				{
+					_errorsBag.AddError("Semantic", "M007", $"Противоречивое условие lifetimes: '{leftKey} >= {rightKey}' конфликтует с '{rightKey} >= {leftKey}'", pos);
+					continue;
+				}
+
+				seen.Add(pair);
+				seenReverse.Add(reverse);
+				res.Add(new LifetimeDecl(left, right));
 			}
 
 			return res;
+		}
+
+		private static string KeyToString(LifetimeDecl.Key key)
+		{
+			return key.KeyType switch
+			{
+				LifetimeDecl.KeyType.Return => "return",
+				LifetimeDecl.KeyType.This => "this",
+				LifetimeDecl.KeyType.Var => key.VarName ?? string.Empty,
+				_ => "?"
+			};
 		}
 
 		public LifetimeDecl.Key ParseLifetimeMember(LifetimeMemberContext context)

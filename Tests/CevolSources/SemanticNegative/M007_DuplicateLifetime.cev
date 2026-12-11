@@ -1,0 +1,8 @@
+namespace SemanticNegative;
+
+class Holder
+{
+	public ctor(int a) lifetimes (a >= this, a >= this)
+	{
+	}
+}

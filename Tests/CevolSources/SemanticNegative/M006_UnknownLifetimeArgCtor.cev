@@ -1,0 +1,16 @@
+namespace SemanticNegative;
+
+class Structure
+{
+	public int Num;
+}
+
+class Holder
+{
+	public refo Structure Data;
+
+	public ctor(refo Structure data) lifetimes (arg0 >= this)
+	{
+		refo Data = data;
+	}
+}

@@ -1,0 +1,6 @@
+namespace SemanticNegative;
+
+int Foo(int x) lifetimes (y >= return)
+{
+	return x;
+}
