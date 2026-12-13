@@ -224,6 +224,21 @@ namespace EvolZero.Core.Analysis.Semantic
 			return funcDesc;
 		}
 
+		public ConstructorDesc? LoadConstructorDescToCall(TypeSpec typeSpec, Expression[] args, out TypeSpec?[] argumentsCasts, PositionInSources pos)
+		{
+			ConstructorDesc? ctorDesc = null;
+			var constructors = _membersFinder.FindConstructors(typeSpec.Type);
+
+			ctorDesc = _typeAnalyzer.FindSuitableConstructor(typeSpec, constructors, args.Select(x => x.ResultTypeSpec), out argumentsCasts);
+
+			if (ctorDesc == null)
+			{
+				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Constructor with specified arguments could not be found", pos);
+			}
+
+			return ctorDesc;
+		}
+
 		private TypeDesc TypeNameToTypeDesc(string typeName)
 		{
 			return _membersFinder.FindType(typeName);

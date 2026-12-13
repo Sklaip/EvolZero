@@ -427,7 +427,6 @@ namespace EvolZero.Core.Analysis
 				var currentClass = block.CurrentClass?.TypeDesc;
 				if (currentClass == null)
 				{
-					_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", $"Функция с именем {name} не существует в данном контексте.", CurrentPosition);
 					return new StubForErrorExpression(CurrentPosition);
 				}
 
@@ -554,16 +553,7 @@ namespace EvolZero.Core.Analysis
 			CheckInitializable(args);
 			var arguments = args.Select(x => AutoDereferenceIfPointer(x, true)).ToArray();
 
-			ConstructorDesc? ctorDesc = null;
-			var constructors = _membersFinder.FindConstructors(typeSpec.Type);
-
-			ctorDesc = _typeAnalyzer.FindSuitableConstructor(typeSpec, constructors, arguments.Select(x => x.ResultTypeSpec), out TypeSpec?[] casts);
-
-			if (ctorDesc == null)
-			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Constructor with specified arguments could not be found", CurrentPosition);
-				return new StubForErrorExpression(CurrentPosition);
-			}
+			ConstructorDesc? ctorDesc = _semanticsValidator.LoadConstructorDescToCall(typeSpec, arguments, out TypeSpec?[] casts, CurrentPosition);
 
 			if (!ValidateReferenceQualifiers(arguments, ctorDesc.Arguments))
 				return new StubForErrorExpression(CurrentPosition);
@@ -590,21 +580,12 @@ namespace EvolZero.Core.Analysis
 
 			CheckInitializable(args);
 			InitializeVariable(objMemoryGetting);
+			var arguments = args.Select(x => AutoDereferenceIfPointer(x, true)).ToArray();
 
-			ConstructorDesc? ctorDesc = null;
-			var constructors = _membersFinder.FindConstructors(typeSpec.Type);
+			ConstructorDesc? ctorDesc = _semanticsValidator.LoadConstructorDescToCall(typeSpec, arguments, out TypeSpec?[] casts, CurrentPosition);
 
-			if (constructors.Count > 0)
+			if (ctorDesc != null)
 			{
-				var arguments = args.Select(x => AutoDereferenceIfPointer(x, true)).ToArray();
-				ctorDesc = _typeAnalyzer.FindSuitableConstructor(typeSpec, constructors, arguments.Select(x => x.ResultTypeSpec), out TypeSpec?[] casts);
-
-				if (ctorDesc == null)
-				{
-					_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Constructor with specified arguments could not be found", CurrentPosition);
-					return new StubForErrorExpression(CurrentPosition);
-				}
-
 				if (!ValidateReferenceQualifiers(arguments, ctorDesc.Arguments))
 					return new StubForErrorExpression(CurrentPosition);
 
