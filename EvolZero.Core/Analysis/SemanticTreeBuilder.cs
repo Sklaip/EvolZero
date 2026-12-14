@@ -11,13 +11,9 @@ namespace EvolZero.Core.Analysis
 {
 	public class SemanticTreeBuilder
 	{
-		public const string COMPILATION_LAYER = "BasicSemanticsValidator";
-
-		private readonly MembersFinder _membersFinder;
 		private readonly TypeAnalyzer _typeAnalyzer;
 		private readonly MembersRefsManager _refsManager;
 		private readonly BasicSemanticsValidator _semanticsValidator;
-		private readonly ErrorsBag _errorsBag;
 
 		private Stack<CodeBlock> _blocks = new();
 
@@ -60,41 +56,22 @@ namespace EvolZero.Core.Analysis
 			}
 		}
 
-		public SemanticTreeBuilder(MembersFinder membersFinder, TypeAnalyzer typeAnalyzer, MembersRefsManager refsManager, BasicSemanticsValidator semanticsValidator, ErrorsBag errorsBag)
+		public SemanticTreeBuilder(TypeAnalyzer typeAnalyzer, MembersRefsManager refsManager, BasicSemanticsValidator semanticsValidator)
 		{
-			_membersFinder = membersFinder;
 			_typeAnalyzer = typeAnalyzer;
 			_refsManager = refsManager;
 			_semanticsValidator = semanticsValidator;
-			_errorsBag = errorsBag;
 		}
 
 		public TypeDesc? GetActualType(string typeName)
 		{
 			var currenClass = _blocks.Peek().CurrentClass?.TypeDesc;
-			TypeDesc? res = null;
-			if (currenClass != null)
-			{
-				_membersFinder.SetCurrentType(currenClass);
-				res = _membersFinder.TryFindType(typeName);
-				_membersFinder.ClearCurrentType();
-			}
-			else
-			{
-				res = _membersFinder.TryFindType(typeName);
-			}
-
-			if (res == null)
-			{
-				ReportError($"The type '{typeName}' was not found");
-			}
-
-			return res;
+			return _semanticsValidator.LoadType(typeName, currenClass, CurrentPosition);
 		}
 
 		public void EnterToNameSpace(string nameSpace)
 		{
-			_membersFinder.AddUsing(nameSpace);
+			_semanticsValidator.AddUsing(nameSpace);
 			var childs = new List<ILogicModel>();
 			var statement = new NamespaceStatement(nameSpace, childs, CurrentPosition);
 
@@ -103,15 +80,12 @@ namespace EvolZero.Core.Analysis
 
 		public void Using(string nameSpace)
 		{
-			if (!_membersFinder.AddUsing(nameSpace))
-			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "A namespace was not found", CurrentPosition);
-			}
+			_semanticsValidator.Using(nameSpace, CurrentPosition);
 		}
 
 		public void EnterToClass(string className)
 		{
-			var typeDesc = _membersFinder.FindType(className);
+			var typeDesc = _semanticsValidator.GetType(className);
 			var childs = new List<ILogicModel>();
 			var statement = new ClassStatement(typeDesc, childs, CurrentPosition);
 
@@ -127,7 +101,7 @@ namespace EvolZero.Core.Analysis
 
 			if (methodDesc == null)
 			{
-				var funcStub = new FuncDesc(new TypeSpec(_membersFinder.FindType("void")), "", [], false, AccessModifier.Public, []);
+				var funcStub = new FuncDesc(new TypeSpec(_semanticsValidator.GetType("void")), "", [], false, AccessModifier.Public, []);
 				var stubStm = new FunctionStatement(funcStub, [], CurrentPosition);
 				_blocks.Push(new CodeBlock(stubStm, [], [], [], stubStm, currentClass));
 				return;
@@ -199,13 +173,13 @@ namespace EvolZero.Core.Analysis
 			ConstructorDesc? ctorDesc = _semanticsValidator.LoadConstructorDesc(currentClass, parameters, CurrentPosition);
 			if (ctorDesc == null)
 			{
-				var stubStm = new ConstructorStatement(null!, [], new TypeSpec(_membersFinder.FindType("void")), CurrentPosition);
+				var stubStm = new ConstructorStatement(null!, [], new TypeSpec(_semanticsValidator.GetType("void")), CurrentPosition);
 				_blocks.Push(new CodeBlock(stubStm, [], [], [], stubStm, currentClass));
 				return;
 			}
 
 			var childs = new List<ILogicModel>();
-			var statement = new ConstructorStatement(ctorDesc, childs, new TypeSpec(_membersFinder.FindType("void")), CurrentPosition);
+			var statement = new ConstructorStatement(ctorDesc, childs, new TypeSpec(_semanticsValidator.GetType("void")), CurrentPosition);
 
 			block.StatementChilds.Add(statement);
 
@@ -229,13 +203,13 @@ namespace EvolZero.Core.Analysis
 			DestructorDesc? dtorDesc = _semanticsValidator.LoadDestructorDesc(currentClass, CurrentPosition);
 			if (dtorDesc == null)
 			{
-				var stubStm = new DestructorStatement(null!, [], new TypeSpec(_membersFinder.FindType("void")), CurrentPosition);
+				var stubStm = new DestructorStatement(null!, [], new TypeSpec(_semanticsValidator.GetType("void")), CurrentPosition);
 				_blocks.Push(new CodeBlock(stubStm, [], [], [], stubStm, currentClass));
 				return;
 			}
 
 			var childs = new List<ILogicModel>();
-			var statement = new DestructorStatement(dtorDesc, childs, new TypeSpec(_membersFinder.FindType("void")), CurrentPosition);
+			var statement = new DestructorStatement(dtorDesc, childs, new TypeSpec(_semanticsValidator.GetType("void")), CurrentPosition);
 
 			block.StatementChilds.Add(statement);
 
@@ -359,26 +333,20 @@ namespace EvolZero.Core.Analysis
 
 			if (statement is ConstructorStatement && block.CurrentClassFields != null)
 			{
-				foreach (var (fieldName, field) in block.CurrentClassFields)
-				{
-					if (field.Type.Declaring.IsRef && !field.IsInit)
-					{
-						_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB",
-							$"Поле '{fieldName}' должно быть инициализировано к выходу из конструктора", CurrentPosition);
-					}
-				}
+				_semanticsValidator.ValidateConstructorFieldInitialization(
+					block.CurrentClassFields.Select(x => (x.Key, x.Value.Type, x.Value.IsInit)), CurrentPosition);
 			}
 
 			if (statement is IFunctionalBlockStatement fnStatement)
 			{
-				var voidType = _membersFinder.FindType("void");
+				var voidType = _semanticsValidator.GetType("void");
 				if (fnStatement.ReturnType.Type == voidType)
 				{
 					block.StatementChilds.Add(new ReturnStatement(new SimpleTypeExpression(new TypeSpec(voidType), CurrentPosition), CurrentPosition));
 				}
-				else if (!statement.InevitableTerminating)
+				else
 				{
-					_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Не все пути возвращают значение!", CurrentPosition);
+					_semanticsValidator.ValidateAllPathsReturnValue(statement, CurrentPosition);
 				}
 			}
 
@@ -396,9 +364,9 @@ namespace EvolZero.Core.Analysis
 			var currentFunction = block.CurrentFunction;
 			if (currentFunction == null) throw new NotImplementedException();
 
-			CheckInitializable(returnResult);
+			_semanticsValidator.CheckInitializable(returnResult, CurrentPosition);
 
-			if (!ValidateReferenceQualifier(returnResult, currentFunction.ReturnType))
+			if (!_semanticsValidator.ValidateReferenceQualifier(returnResult, currentFunction.ReturnType))
 				return;
 
 			returnResult = AutoDereferenceIfPointer(returnResult, true);
@@ -416,7 +384,7 @@ namespace EvolZero.Core.Analysis
 		{
 			if (CheckStubForError(args)) return new StubForErrorExpression(CurrentPosition);
 
-			CheckInitializable(args);
+			_semanticsValidator.CheckInitializable(args, CurrentPosition);
 			var arguments = args.Select(x => AutoDereferenceIfPointer(x, true)).ToArray();
 
 			CodeBlock block = _blocks.Peek();
@@ -434,7 +402,7 @@ namespace EvolZero.Core.Analysis
 				return CallClassMethod(name, thisGetting, args);
 			}
 
-			if (!ValidateReferenceQualifiers(arguments, funcDesc.Arguments))
+			if (!_semanticsValidator.ValidateReferenceQualifiers(arguments, funcDesc.Arguments))
 				return new StubForErrorExpression(CurrentPosition);
 
 			for (int i = 0; i < casts.Length; i++)
@@ -451,8 +419,8 @@ namespace EvolZero.Core.Analysis
 		{
 			if (CheckStubForError(args) || CheckStubForError(instanceGetting)) return new StubForErrorExpression(CurrentPosition);
 
-			CheckInitializable(instanceGetting);
-			CheckInitializable(args);
+			_semanticsValidator.CheckInitializable(instanceGetting, CurrentPosition);
+			_semanticsValidator.CheckInitializable(args, CurrentPosition);
 
 			var arguments = args.Select(x => AutoDereferenceIfPointer(x, true)).ToArray();
 			var methodDesc = _semanticsValidator.LoadMethodDescToCall(name, instanceGetting, arguments, out TypeSpec?[] casts, CurrentPosition);
@@ -462,7 +430,7 @@ namespace EvolZero.Core.Analysis
 				return new StubForErrorExpression(CurrentPosition);
 			}
 
-			if (!ValidateReferenceQualifiers(arguments, methodDesc.Arguments))
+			if (!_semanticsValidator.ValidateReferenceQualifiers(arguments, methodDesc.Arguments))
 				return new StubForErrorExpression(CurrentPosition);
 
 			_refsManager.AddFuncIfGeneric(methodDesc, instanceGetting.ResultTypeSpec);
@@ -491,20 +459,17 @@ namespace EvolZero.Core.Analysis
 
 		public Expression CreateObject(TypeSpec type, Expression[]? args, Expression? objInitializer, bool inHeap)
 		{
-			CheckInitializable(args);
+			_semanticsValidator.CheckInitializable(args, CurrentPosition);
 
-			if (objInitializer != null && !type.IsArray)
+			if (!_semanticsValidator.ValidateObjectInitializerUsage(type, objInitializer, CurrentPosition))
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", $"Данный тип не поддерживает инициализатор объекта!", CurrentPosition);
 				return new StubForErrorExpression(CurrentPosition);
 			}
 
 			if (type.QualifiersExists)
 			{
-				if (args != null && args.Length > 0)
+				if (!_semanticsValidator.ValidateQualifiedTypeArguments(type, args, CurrentPosition))
 				{
-					_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB",
-						$"Если кваллификаторы есть, значит это не прямой вызов конструктора. Нахуя тут аргументы?", CurrentPosition);
 					return new StubForErrorExpression(CurrentPosition);
 				}
 
@@ -518,7 +483,7 @@ namespace EvolZero.Core.Analysis
 					if (objInitializer is not ObjectInitializerExpression objectInitializer)
 						throw new NotImplementedException();
 
-					if (!ValidateObjectInitializer(objectInitializer, type))
+					if (!_semanticsValidator.ValidateObjectInitializer(objectInitializer, type, CurrentPosition, out _, out _))
 						return new StubForErrorExpression(CurrentPosition);
 
 					res = objectInitializer.RecreateToObject(res, inHeap);
@@ -528,20 +493,19 @@ namespace EvolZero.Core.Analysis
 				return res;
 			}
 
-			if (args == null)
+			if (!_semanticsValidator.ValidateConstructorArguments(args, CurrentPosition))
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", $"Схуяли аргументы null?", CurrentPosition);
 				return new StubForErrorExpression(CurrentPosition);
 			}
 
 			if (inHeap)
 			{
-				return CallHeapConstructor(type, args);
+				return CallHeapConstructor(type, args!);
 			}
 			else
 			{
 				var tempVar = CreateTempVar(new TypeSpec(type.Type, [Qualifier.Owner, .. type.Qualifiers], type.ConfiguredGenericParams));
-				return CallValueConstructor(type, tempVar, args);
+				return CallValueConstructor(type, tempVar, args!);
 			}
 
 		}
@@ -550,12 +514,15 @@ namespace EvolZero.Core.Analysis
 		{
 			if (CheckStubForError(args)) return new StubForErrorExpression(CurrentPosition);
 
-			CheckInitializable(args);
+			_semanticsValidator.CheckInitializable(args, CurrentPosition);
 			var arguments = args.Select(x => AutoDereferenceIfPointer(x, true)).ToArray();
 
 			ConstructorDesc? ctorDesc = _semanticsValidator.LoadConstructorDescToCall(typeSpec, arguments, out TypeSpec?[] casts, CurrentPosition);
 
-			if (!ValidateReferenceQualifiers(arguments, ctorDesc.Arguments))
+			if (ctorDesc == null)
+				return new StubForErrorExpression(CurrentPosition);
+
+			if (!_semanticsValidator.ValidateReferenceQualifiers(arguments, ctorDesc.Arguments))
 				return new StubForErrorExpression(CurrentPosition);
 
 			_refsManager.AddFuncIfGeneric(ctorDesc, typeSpec);
@@ -578,7 +545,7 @@ namespace EvolZero.Core.Analysis
 			if (CheckStubForError(objMemoryGetting)) return new StubForErrorExpression(CurrentPosition);
 			if (CheckStubForError(args)) return new StubForErrorExpression(CurrentPosition);
 
-			CheckInitializable(args);
+			_semanticsValidator.CheckInitializable(args, CurrentPosition);
 			InitializeVariable(objMemoryGetting);
 			var arguments = args.Select(x => AutoDereferenceIfPointer(x, true)).ToArray();
 
@@ -586,7 +553,7 @@ namespace EvolZero.Core.Analysis
 
 			if (ctorDesc != null)
 			{
-				if (!ValidateReferenceQualifiers(arguments, ctorDesc.Arguments))
+				if (!_semanticsValidator.ValidateReferenceQualifiers(arguments, ctorDesc.Arguments))
 					return new StubForErrorExpression(CurrentPosition);
 
 				_refsManager.AddFuncIfGeneric(ctorDesc, typeSpec);
@@ -607,11 +574,11 @@ namespace EvolZero.Core.Analysis
 
 		public Expression ClassFieldAccess(Expression instanceGetting, string fieldName)
 		{
-			CheckInitializable(instanceGetting);
+			_semanticsValidator.CheckInitializable(instanceGetting, CurrentPosition);
 
-			if (!instanceGetting.ResultTypeSpec.Type.Variables.TryGetValue(fieldName, out VariableDesc variable))
+			VariableDesc? variable = _semanticsValidator.LoadClassField(instanceGetting.ResultTypeSpec, fieldName, CurrentPosition);
+			if (variable == null)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "The class field does not exist", CurrentPosition);
 				return new StubForErrorExpression(CurrentPosition);
 			}
 
@@ -623,15 +590,14 @@ namespace EvolZero.Core.Analysis
 
 		public Expression ArrayCellAccess(Expression arrayGetting, Expression indexGetting)
 		{
-			CheckInitializable(arrayGetting);
-			CheckInitializable(indexGetting);
+			_semanticsValidator.CheckInitializable(arrayGetting, CurrentPosition);
+			_semanticsValidator.CheckInitializable(indexGetting, CurrentPosition);
 
 			// TODO: сделать проверку indexGetting
 			arrayGetting = AutoDereferenceIfPointer(arrayGetting);
 
-			if (!arrayGetting.ResultTypeSpec.IsArray)
+			if (!_semanticsValidator.ValidateArrayAccess(arrayGetting.ResultTypeSpec, CurrentPosition))
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Попытка обратиться по индексатору к типу не являющемуся массивом.", CurrentPosition);
 				return new StubForErrorExpression(CurrentPosition);
 			}
 
@@ -640,19 +606,12 @@ namespace EvolZero.Core.Analysis
 
 		public Expression GetPointerToVar(Expression variable)
 		{
-			CheckInitializable(variable);
+			_semanticsValidator.CheckInitializable(variable, CurrentPosition);
 
 			if (CheckStubForError(variable)) return new StubForErrorExpression(CurrentPosition);
 
-			bool isLValue = variable is VariableAccessExpression
-				or StructureFieldAccessExpression
-				or ArrayCellAccessExpression
-				or PointerDereferenceExpression
-				or VariableCreatingExpression;
-
-			if (!isLValue)
+			if (!_semanticsValidator.ValidateRefOperand(variable, CurrentPosition))
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "The 'refo' operator can only be applied to a variable or field", CurrentPosition);
 				return new StubForErrorExpression(CurrentPosition);
 			}
 
@@ -661,8 +620,8 @@ namespace EvolZero.Core.Analysis
 
 		public Expression Exchange(Expression target, Expression value)
 		{
-			CheckInitializable(target);
-			CheckInitializable(value);
+			_semanticsValidator.CheckInitializable(target, CurrentPosition);
+			_semanticsValidator.CheckInitializable(value, CurrentPosition);
 
 			if (CheckStubForError(target, value)) return new StubForErrorExpression(CurrentPosition);
 
@@ -679,27 +638,18 @@ namespace EvolZero.Core.Analysis
 				value = AutoDereferenceIfPointer(value);
 			}
 
-			bool isLValue = target is VariableAccessExpression
-				or StructureFieldAccessExpression
-				or ArrayCellAccessExpression
-				or PointerDereferenceExpression
-				or DoNotAutoDereferenceIfPointerExpression
-				or VariableCreatingExpression;
-
-			if (!isLValue)
-			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "The '<-' operator can only be applied to a variable or field", CurrentPosition);
-				return new StubForErrorExpression(CurrentPosition);
-			}
-
-			if (CheckValueReasigmentError(bothSourcesAreRef, unsafeMode, target, value))
+			if (!_semanticsValidator.ValidateExchangeTarget(target, CurrentPosition))
 			{
 				return new StubForErrorExpression(CurrentPosition);
 			}
 
-			if (!_typeAnalyzer.CheckTypeMatching(target.ResultTypeSpec, value.ResultTypeSpec, out bool needCast))
+			if (!_semanticsValidator.ValidateReassignment(bothSourcesAreRef, unsafeMode, target, value, CurrentPosition))
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Cannot interchange a value of the specified type", CurrentPosition);
+				return new StubForErrorExpression(CurrentPosition);
+			}
+
+			if (!_semanticsValidator.ValidateExchangeTypes(target.ResultTypeSpec, value.ResultTypeSpec, out bool needCast, CurrentPosition))
+			{
 				return new StubForErrorExpression(CurrentPosition);
 			}
 
@@ -726,7 +676,7 @@ namespace EvolZero.Core.Analysis
 			}
 
 			//небезопасное приведение, ну да похуй. Если будет косяк, пусть лучше здесь отъебнет
-			var type = (AnonymousObjectTypeDesc)_membersFinder.FindType(AnonymousObjectTypeDesc.TYPE_NAME);
+			var type = (AnonymousObjectTypeDesc)_semanticsValidator.GetType(AnonymousObjectTypeDesc.TYPE_NAME);
 			return new ObjectInitializerExpression(childExpressions, type, CurrentPosition);
 		}
 
@@ -752,23 +702,16 @@ namespace EvolZero.Core.Analysis
 
 		public Expression ArithmeticOperation(Expression left, Expression right, BinaryOperation operation, string operand)
 		{
-			CheckInitializable(left);
-			CheckInitializable(right);
+			_semanticsValidator.CheckInitializable(left, CurrentPosition);
+			_semanticsValidator.CheckInitializable(right, CurrentPosition);
 
 			if (CheckStubForError(left, right)) return new StubForErrorExpression(CurrentPosition);
 
 			var leftAccessor = AutoDereferenceIfPointer(left);
 			var rightAccessor = AutoDereferenceIfPointer(right);
 
-			if (leftAccessor.ResultTypeSpec.Type is FloatTypeDesc || rightAccessor.ResultTypeSpec.Type is FloatTypeDesc)
+			if (!_semanticsValidator.ValidateArithmeticOperands(leftAccessor.ResultTypeSpec, rightAccessor.ResultTypeSpec, operand, CurrentPosition))
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Arithmetic operations with floating-point numbers are not supported yet", CurrentPosition);
-				return new StubForErrorExpression(CurrentPosition);
-			}
-
-			if (!_typeAnalyzer.SoftCheckTypeMatching(leftAccessor.ResultTypeSpec, rightAccessor.ResultTypeSpec))
-			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", $"The operands of the '{operand}' operation must be of matching types", CurrentPosition);
 				return new StubForErrorExpression(CurrentPosition);
 			}
 
@@ -781,57 +724,40 @@ namespace EvolZero.Core.Analysis
 
 		public Expression Compare(Expression left, Expression right, CompareOperator compareOperator)
 		{
-			CheckInitializable(left);
-			CheckInitializable(right);
+			_semanticsValidator.CheckInitializable(left, CurrentPosition);
+			_semanticsValidator.CheckInitializable(right, CurrentPosition);
 
 			if (CheckStubForError(left, right)) return new StubForErrorExpression(CurrentPosition);
-
-			var uLongType = new TypeSpec(_membersFinder.ULongType);
-			var longType = new TypeSpec(_membersFinder.LongType);
 
 			var leftAccessor = AutoDereferenceIfPointer(left);
 			var rightAccessor = AutoDereferenceIfPointer(right);
 
-			var boolTypeSpec = new TypeSpec(TypeNameToTypeDesc("bool"));
+			var boolTypeSpec = new TypeSpec(_semanticsValidator.GetType("bool"));
 
-			if (leftAccessor.ResultTypeSpec.Type is FloatTypeDesc || rightAccessor.ResultTypeSpec.Type is FloatTypeDesc)
+			bool? isSigned = _semanticsValidator.ClassifyComparison(
+				leftAccessor.ResultTypeSpec, rightAccessor.ResultTypeSpec, CurrentPosition);
+
+			if (isSigned == null)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Comparison of floating-point numbers is not supported yet", CurrentPosition);
 				return new StubForErrorExpression(CurrentPosition);
 			}
 
-			if (_typeAnalyzer.CheckTypeMatching(uLongType, leftAccessor.ResultTypeSpec, out _)
-				&& _typeAnalyzer.CheckTypeMatching(uLongType, rightAccessor.ResultTypeSpec, out _))
-			{
-				//сравнение беззнаковых чисел
-				return new CompareOperationExpression(compareOperator, false, leftAccessor, rightAccessor, boolTypeSpec, CurrentPosition);
-			}
-			else if (_typeAnalyzer.CheckTypeMatching(longType, leftAccessor.ResultTypeSpec, out _)
-				&& _typeAnalyzer.CheckTypeMatching(longType, rightAccessor.ResultTypeSpec, out _))
-			{
-				//сравнение знаковых чисел
-				return new CompareOperationExpression(compareOperator, true, leftAccessor, rightAccessor, boolTypeSpec, CurrentPosition);
-			}
-			else
-			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "The compared operands must be of an integer type", CurrentPosition);
-				return new StubForErrorExpression(CurrentPosition);
-			}
+			return new CompareOperationExpression(compareOperator, isSigned.Value, leftAccessor, rightAccessor, boolTypeSpec, CurrentPosition);
 		}
 
 		public Expression LogicalAnd(Expression left, Expression right)
 		{
-			CheckInitializable(left);
-			CheckInitializable(right);
+			_semanticsValidator.CheckInitializable(left, CurrentPosition);
+			_semanticsValidator.CheckInitializable(right, CurrentPosition);
 
 			if (CheckStubForError(left, right)) return new StubForErrorExpression(CurrentPosition);
 
-			var boolType = _membersFinder.FindType("bool");
-			if (left.ResultTypeSpec.Type != boolType || right.ResultTypeSpec.Type != boolType)
+			if (!_semanticsValidator.ValidateLogicalAndOperands(left.ResultTypeSpec, right.ResultTypeSpec, CurrentPosition))
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "The operands of '&&' must be of type bool", CurrentPosition);
 				return new StubForErrorExpression(CurrentPosition);
 			}
+
+			var boolType = _semanticsValidator.GetType("bool");
 
 			var leftAccessor = AutoDereferenceIfPointer(left);
 			var rightAccessor = AutoDereferenceIfPointer(right);
@@ -853,18 +779,13 @@ namespace EvolZero.Core.Analysis
 
 		private Expression BitOperationPrepeare(BinaryOperation operation, Expression left, Expression right)
 		{
-			CheckInitializable(left);
-			CheckInitializable(right);
+			_semanticsValidator.CheckInitializable(left, CurrentPosition);
+			_semanticsValidator.CheckInitializable(right, CurrentPosition);
 
 			if (CheckStubForError(left, right)) return new StubForErrorExpression(CurrentPosition);
 
-			var boolType = _membersFinder.FindType("bool");
-
-			bool isValidType = left.ResultTypeSpec.Type == boolType || left.ResultTypeSpec.Type is IntegerTypeDesc;
-
-			if (left.ResultTypeSpec.Type != right.ResultTypeSpec.Type || !isValidType)
+			if (!_semanticsValidator.ValidateBitOperationOperands(left.ResultTypeSpec, right.ResultTypeSpec, CurrentPosition))
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "The operands of the bit operation must be of matching integer types or bool", CurrentPosition);
 				return new StubForErrorExpression(CurrentPosition);
 			}
 
@@ -891,15 +812,12 @@ namespace EvolZero.Core.Analysis
 
 		public Expression BitNot(Expression expr)
 		{
-			CheckInitializable(expr);
+			_semanticsValidator.CheckInitializable(expr, CurrentPosition);
 
 			if (CheckStubForError(expr)) return new StubForErrorExpression(CurrentPosition);
 
-			var boolType = _membersFinder.FindType("bool");
-
-			if (expr.ResultTypeSpec.Type != boolType && expr.ResultTypeSpec.Type is not IntegerTypeDesc)
+			if (!_semanticsValidator.ValidateBitNotOperand(expr.ResultTypeSpec, CurrentPosition))
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "The '>=' operator requires an integer or bool operand", CurrentPosition);
 				return new StubForErrorExpression(CurrentPosition);
 			}
 
@@ -910,38 +828,36 @@ namespace EvolZero.Core.Analysis
 
 		public Expression CreateInt(BigInteger num)
 		{
-			return new NumConstExpression(new TypeSpec(_membersFinder.IntType), BaseTypes.Int, num, CurrentPosition);
+			return new NumConstExpression(new TypeSpec(_semanticsValidator.IntType), BaseTypes.Int, num, CurrentPosition);
 		}
 
 		public Expression CreateShort(BigInteger num)
 		{
-			return new NumConstExpression(new TypeSpec(TypeNameToTypeDesc("short")), BaseTypes.Short, num, CurrentPosition);
+			return new NumConstExpression(new TypeSpec(_semanticsValidator.GetType("short")), BaseTypes.Short, num, CurrentPosition);
 		}
 
 		public Expression CreateByte(BigInteger num)
 		{
-			return new NumConstExpression(new TypeSpec(TypeNameToTypeDesc("byte")), BaseTypes.Byte, num, CurrentPosition);
+			return new NumConstExpression(new TypeSpec(_semanticsValidator.GetType("byte")), BaseTypes.Byte, num, CurrentPosition);
 		}
 
 		public Expression CreateString(string str)
 		{
-			if (str[0] != '"' || str[str.Length - 1] != '"')
+			if (!_semanticsValidator.ValidateStringLiteral(str, CurrentPosition))
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Ivalid string", CurrentPosition);
 				return new StubForErrorExpression(CurrentPosition);
 			}
 
 			byte[] strBytes = Encoding.UTF8.GetBytes($"{str.Replace(@"\n", Environment.NewLine)[1..^1]}\0");
-			return new GlobalArrayExpression(strBytes, new TypeSpec(TypeNameToTypeDesc("byte"),
+			return new GlobalArrayExpression(strBytes, new TypeSpec(_semanticsValidator.GetType("byte"),
 				[Qualifier.Reference, new ArrayQualifier((ulong)strBytes.LongLength)]), CurrentPosition);
 		}
 
 		public Expression CreateLocalVariable(string name, TypeSpec declaring)
 		{
 			CodeBlock block = _blocks.Peek();
-			if (block.Variables.ContainsKey(name))
+			if (!_semanticsValidator.ValidateLocalVariableDeclaration(block.Variables.ContainsKey(name), name, CurrentPosition))
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "A variable with that name is already declared in this block", CurrentPosition);
 				return new StubForErrorExpression(CurrentPosition);
 			}
 
@@ -987,51 +903,9 @@ namespace EvolZero.Core.Analysis
 			}
 		}
 
-		private bool ValidateReferenceQualifier(Expression expression, TypeSpec targetType)
-		{
-			if (expression is not DoNotAutoDereferenceIfPointerExpression referenceExpression)
-				return true;
-
-			if (!targetType.IsRef)
-			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB",
-					"Квалификатор 'refo'/'ref' можно применять только к ссылкам", expression.Pos);
-				return false;
-			}
-
-			if ((targetType.IsRef && !targetType.IsOwner) && !referenceExpression.IsBorrow)
-			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB",
-					"Для заимствованной (ref) ссылки требуется квалификатор 'ref'", expression.Pos);
-				return false;
-			}
-
-			if ((targetType.IsRef && targetType.IsOwner) && referenceExpression.IsBorrow)
-			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB",
-					"Для владеющей (refo) ссылки требуется квалификатор 'refo'", expression.Pos);
-				return false;
-			}
-
-			return true;
-		}
-
-		private bool ValidateReferenceQualifiers(Expression[] arguments, Argument[] parameters)
-		{
-			int count = Math.Min(arguments.Length, parameters.Length);
-
-			for (int i = 0; i < count; i++)
-			{
-				if (!ValidateReferenceQualifier(arguments[i], parameters[i].Declaring))
-					return false;
-			}
-
-			return true;
-		}
-
 		public Expression VariableAssing(Expression varExpr, Expression expr)
 		{
-			CheckInitializable(expr);
+			_semanticsValidator.CheckInitializable(expr, CurrentPosition);
 			if (CheckStubForError(varExpr, expr)) return new StubForErrorExpression(CurrentPosition);
 
 			InitializeVariable(varExpr);
@@ -1049,15 +923,12 @@ namespace EvolZero.Core.Analysis
 				expr = AutoDereferenceIfPointer(expr);
 			}
 
-			bool needCast = false;
-
-			if (!_typeAnalyzer.CheckTypeMatching(varExpr.ResultTypeSpec, expr.ResultTypeSpec, out needCast))
+			if (!_semanticsValidator.ValidateAssignmentTypes(varExpr.ResultTypeSpec, expr.ResultTypeSpec, out bool needCast, CurrentPosition))
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Cannot assign a value of the specified type", CurrentPosition);
 				return new StubForErrorExpression(CurrentPosition);
 			}
 
-			if (CheckValueReasigmentError(bothSourcesAreRef, unsafeMode, varExpr, expr))
+			if (!_semanticsValidator.ValidateReassignment(bothSourcesAreRef, unsafeMode, varExpr, expr, CurrentPosition))
 			{
 				return new StubForErrorExpression(CurrentPosition);
 			}
@@ -1078,13 +949,13 @@ namespace EvolZero.Core.Analysis
 				var currentClass = block.CurrentClass?.TypeDesc;
 				if (currentClass == null)
 				{
-					_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", $"Переменная с именем {name} не объявлена.", CurrentPosition);
+					_semanticsValidator.ReportVariableNotDeclared(name, CurrentPosition);
 					return new StubForErrorExpression(CurrentPosition);
 				}
 
 				if (block.CurrentClassFields == null || !block.CurrentClassFields.TryGetValue(name, out var field))
 				{
-					_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", $"Переменная или поле с именем {name} не объявлена.", CurrentPosition);
+					_semanticsValidator.ReportVariableOrFieldNotDeclared(name, CurrentPosition);
 					return new StubForErrorExpression(CurrentPosition);
 				}
 
@@ -1111,13 +982,13 @@ namespace EvolZero.Core.Analysis
 
 		public Expression FieldAssing(string fieldName, Expression value)
 		{
-			CheckInitializable(value);
+			_semanticsValidator.CheckInitializable(value, CurrentPosition);
 
 			CodeBlock block = _blocks.Peek();
 			var currentClass = block.CurrentClass?.TypeDesc;
 			if (currentClass == null || block.CurrentClassFields == null || !block.CurrentClassFields.TryGetValue(fieldName, out var field))
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "No field with that name was found", CurrentPosition);
+				_semanticsValidator.ReportFieldNotFound(CurrentPosition);
 				return new StubForErrorExpression(CurrentPosition);
 			}
 
@@ -1137,47 +1008,24 @@ namespace EvolZero.Core.Analysis
 
 		public Expression SetQualifier(Expression expr, Qualifier[] qualifier)
 		{
-			if (!((qualifier.Length == 1 && qualifier[0] is ReferenceQualifier)
-				|| (qualifier.Length == 2 && qualifier[0] is OwnQualifier && qualifier[1] is ReferenceQualifier)))
+			if (!_semanticsValidator.ValidateQualifier(expr, qualifier, out bool isBorrowRef, CurrentPosition))
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "REF005",
-					"Уточняющими кваллификатороми могут быть только 'own ref', 'refo' или 'ref'.", CurrentPosition);
 				return new StubForErrorExpression(CurrentPosition);
 			}
 
-			if (CheckStubForError(expr)) return new StubForErrorExpression(CurrentPosition);
-
-			if (!expr.ResultTypeSpec.IsRef)
-			{
-				_errorsBag.AddError(COMPILATION_LAYER, "REF005",
-					"Квалификатор 'refo'/'ref' можно применять только к ссылкам", CurrentPosition);
-				return new StubForErrorExpression(CurrentPosition);
-			}
-
-			bool isBorrowRef = qualifier.Length == 1;
 			return new DoNotAutoDereferenceIfPointerExpression(expr, isBorrowRef, CurrentPosition);
 		}
 
 		public Expression TypeCast(Expression expr, TypeSpec toType)
 		{
-			CheckInitializable(expr);
+			_semanticsValidator.CheckInitializable(expr, CurrentPosition);
 			if (CheckStubForError(expr)) return new StubForErrorExpression(CurrentPosition);
 
 			var unsafeMode = _blocks.Peek()?.IsUnsafe ?? false;
 
-			if (!unsafeMode)
+			if (!_semanticsValidator.ValidateCast(expr, toType, unsafeMode, CurrentPosition))
 			{
-				if (toType.ArrayExists)
-				{
-					_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Casting array types is prohibited in a safe context", CurrentPosition);
-					return new StubForErrorExpression(CurrentPosition);
-				}
-
-				if (!_typeAnalyzer.SoftCheckTypeMatching(expr.ResultTypeSpec, toType))
-				{
-					_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Implicit casting of heterogeneous types is prohibited in a safe context", CurrentPosition);
-					return new StubForErrorExpression(CurrentPosition);
-				}
+				return new StubForErrorExpression(CurrentPosition);
 			}
 
 			return BuildCastExpression(expr, toType);
@@ -1204,18 +1052,18 @@ namespace EvolZero.Core.Analysis
 				return new PointerToIntExpression(expr, toType, CurrentPosition);
 
 			if (fromIsInt && toIsFloat)
-				return new IntToFloatExtensionExpression(expr, IsSignedInteger(fromSpec), toType, CurrentPosition);
+				return new IntToFloatExtensionExpression(expr, _semanticsValidator.IsSignedInteger(fromSpec), toType, CurrentPosition);
 
 			if (fromIsFloat && toIsInt)
-				return new FloatToIntExpression(expr, IsSignedInteger(toType), toType, CurrentPosition);
+				return new FloatToIntExpression(expr, _semanticsValidator.IsSignedInteger(toType), toType, CurrentPosition);
 
 			if (fromIsInt && toIsInt)
 			{
 				if (fromSpec.Type == toType.Type)
-					return new CastExpression(expr, toType, CurrentPosition); // TODO: тут должно быть сообщение что приведение бессмысленно
+					return new CastExpression(expr, toType, CurrentPosition); // TODO: тут должно быть сообщение что приведение бессмыслено
 
 				if (_typeAnalyzer.CheckTypeMatching(toType, fromSpec, out _))
-					return new IntToIntExtensionExpression(expr, IsSignedInteger(fromSpec), toType, CurrentPosition);
+					return new IntToIntExtensionExpression(expr, _semanticsValidator.IsSignedInteger(fromSpec), toType, CurrentPosition);
 
 				if (_typeAnalyzer.CheckTypeMatching(fromSpec, toType, out _))
 					return new IntTruncExpression(expr, toType, CurrentPosition);
@@ -1237,12 +1085,6 @@ namespace EvolZero.Core.Analysis
 			return new ReinterpretCastExpression(expr, toType, CurrentPosition);
 		}
 
-		private bool IsSignedInteger(TypeSpec typeSpec)
-		{
-			var ulongType = _membersFinder.FindType("ulong");
-			return !_typeAnalyzer.CheckTypeMatching(typeSpec, new TypeSpec(ulongType), out _);
-		}
-
 		/// <summary>
 		/// Создает <see cref="Expression"/> для каста целого числа к переданному <see cref="TypeDesc"/>.
 		/// Подразумивается что <paramref name="expr"/> является целым числом, то есть может быть раширен до long, а
@@ -1254,17 +1096,17 @@ namespace EvolZero.Core.Analysis
 		/// <returns></returns>
 		private Expression ImplicitIntExtenssion(Expression expr, TypeSpec resultType)
 		{
-			CheckInitializable(expr);
+			_semanticsValidator.CheckInitializable(expr, CurrentPosition);
 			if (expr.ResultTypeSpec.Type == resultType.Type) return expr;
 
-			var doubleType = _membersFinder.FindType("double");
+			var doubleType = _semanticsValidator.GetType("double");
 
 			if (expr.ResultTypeSpec.Type is FloatTypeDesc && resultType.Type is FloatTypeDesc)
 			{
 				return new FloatToFloatExpression(expr, resultType, CurrentPosition);
 			}
 
-			bool isSigned = IsSignedInteger(expr.ResultTypeSpec);
+			bool isSigned = _semanticsValidator.IsSignedInteger(expr.ResultTypeSpec);
 			bool resultTypeIsFloat = _typeAnalyzer.CheckTypeMatching(resultType, new TypeSpec(doubleType), out _);
 
 			if (resultTypeIsFloat)
@@ -1275,44 +1117,6 @@ namespace EvolZero.Core.Analysis
 			{
 				return new IntToIntExtensionExpression(expr, isSigned, resultType, CurrentPosition);
 			}
-		}
-
-		private bool ValidateObjectInitializer(ObjectInitializerExpression expr, TypeSpec arrayType)
-		{
-			if (!arrayType.IsArray || (arrayType.Qualifiers[0] is not ArrayQualifier arrQualifier))
-			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Инициализатор объекта поддерживается только массивами!", CurrentPosition);
-				return false;
-			}
-
-			if (arrQualifier.Size != (uint)expr.Expressions.Count)
-			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Недопустимое количество значений в " +
-					$"инициализаторе объекта! Размер массива {arrQualifier.Size}, " +
-					$"количество объектов {expr.Expressions.Count}", CurrentPosition);
-				return false;
-			}
-
-			TypeSpec cellType = arrayType.MakeNoArray();
-
-			for (int i = 0; i < expr.Expressions.Count; i++)
-			{
-				Expression childExpr = expr.Expressions[i];
-				if (!_typeAnalyzer.CheckTypeMatching(cellType, childExpr.ResultTypeSpec, out bool needCast))
-				{
-					_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", $"Все типы в данном инициалзиторе " +
-						$"объекта должны быть {cellType}, был передан {childExpr.ResultTypeSpec}", CurrentPosition);
-					return false;
-				}
-
-				// TODO: тут нужно доделать неявное приведени чисел
-				if (needCast && (expr.ResultTypeSpec.Type is IntegerTypeDesc or FloatTypeDesc))
-				{
-					expr.Expressions[i] = ImplicitIntExtenssion(expr, cellType);
-				}
-			}
-
-			return true;
 		}
 
 		private Expression AutoDereferenceIfPointer(Expression expr) => AutoDereferenceIfPointer(expr, false);
@@ -1333,34 +1137,9 @@ namespace EvolZero.Core.Analysis
 			return _typeAnalyzer.CheckTypeMatching(first, second, out _) ? first : second;
 		}
 
-		private TypeDesc TypeNameToTypeDesc(string typeName)
-		{
-			return _membersFinder.FindType(typeName);
-		}
-
-		public void ReportError(string message)
-		{
-			_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", message, CurrentPosition);
-		}
-
 		private bool CheckStubForError(params Expression[] expressions)
 		{
 			return expressions.Any(x => x is StubForErrorExpression);
-		}
-
-		private void CheckInitializable(Expression? expr)
-		{
-			if (expr == null) return;
-			if (expr is IInitializableExpresion initializable && !initializable.IsInitialized)
-			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Переменная не инициализирована", CurrentPosition);
-			}
-		}
-
-		private void CheckInitializable(IEnumerable<Expression>? exprs)
-		{
-			if (exprs == null) return;
-			exprs.ForEach(x => CheckInitializable(x));
 		}
 
 		private VariableCreatingExpression CreateTempVar(TypeSpec type)
@@ -1381,21 +1160,6 @@ namespace EvolZero.Core.Analysis
 			block.Variables[name] = new(type, !type.IsRef);
 
 			return tempVar;
-		}
-
-		private bool CheckValueReasigmentError(bool bothSourcesAreRef, bool unsafeMode, Expression left, Expression right)
-		{
-			if (bothSourcesAreRef && !left.ResultTypeSpec.IsRef && !right.ResultTypeSpec.IsRef)
-			{
-				if (!(left.ResultTypeSpec.Type.IsBaseType && right.ResultTypeSpec.Type.IsBaseType) && !unsafeMode)
-				{
-					// TODO: эта поебота отъбывает если в поле класса присвоить переменную (поле было ref, перменная refo с типом кастомного класса)
-					_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Reassignment of a reference for composite type without qualifier requires an unsafe context", CurrentPosition);
-					return true;
-				}
-			}
-
-			return false;
 		}
 
 	}

@@ -30,7 +30,7 @@ namespace EvolZero.Parsing
 		{
 			_typeAnalyzer = new TypeAnalyzer(membersFinder);
 			var semanticValidator = new BasicSemanticsValidator(membersFinder, _typeAnalyzer, errorsBag);
-			_semanticAnalyzer = new SemanticTreeBuilder(membersFinder, _typeAnalyzer, refsManager, semanticValidator, errorsBag);
+			_semanticAnalyzer = new SemanticTreeBuilder(_typeAnalyzer, refsManager, semanticValidator);
 			_membersFinder = membersFinder;
 			_currentFile = currentFile;
 		}
