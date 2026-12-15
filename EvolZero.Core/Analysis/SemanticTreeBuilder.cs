@@ -3,7 +3,6 @@ using EvolZero.Core.LogicModels;
 using EvolZero.Core.LogicModels.Expressions;
 using EvolZero.Core.LogicModels.Statements;
 using EvolZero.Core.MemebersModels;
-using EvolZero.Core.Tools;
 using System.Numerics;
 using System.Text;
 
