@@ -1,0 +1,12 @@
+namespace Program;
+
+class Config
+{
+	public const int A = 1;
+}
+
+int main()
+{
+	const Config c = val Config();
+	return 0;
+}

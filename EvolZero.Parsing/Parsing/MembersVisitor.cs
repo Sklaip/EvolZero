@@ -112,8 +112,9 @@ namespace EvolZero.Parsing
 			var fieldSpec = ParseTypeSpec(context.typeSpec());
 
 			AccessModifier access = ParsingCommon.ParseAccessModifier(context.accessModifier(), isClassMember: true);
+			bool isConst = context.extraModifier()?.Any(x => x.CONST() != null) ?? false;
 
-			var desc = new VariableSignature(fieldName, fieldSpec, access);
+			var desc = new VariableSignature(fieldName, fieldSpec, access, isConst, GetPosition(context), context.expression());
 			_currentClassVariables.Add(fieldName, desc);
 
 			return null;

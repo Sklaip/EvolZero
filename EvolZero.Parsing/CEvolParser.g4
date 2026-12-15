@@ -13,7 +13,7 @@ usingDecl : USING IDENTIFIER SEMICOLON ;
 accessModifier : PUBLIC | PRIVATE ;
 
 // Дополнительные модификаторы: static, readonly (в любом количестве и порядке)
-extraModifier : STATIC | READONLY | EXTERN | INFARGS;
+extraModifier : STATIC | READONLY | EXTERN | INFARGS | CONST;
 qualifier : REFO | REF | arraySpec | OWN;
 
 // --- Типы данных ---
@@ -64,6 +64,8 @@ statement
 // --- Выражения ---
 expression 
     : MINUS? NUMBER                                                           # NumberExpr
+    | TRUE                                                                    # TrueExpr
+    | FALSE                                                                   # FalseExpr
     | STRING                                                                  # StringExpr
     | IDENTIFIER                                                              # IdExpr
     | LPAREN expression RPAREN                                                # ParenExpr

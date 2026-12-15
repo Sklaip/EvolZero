@@ -171,6 +171,10 @@ namespace EvolZero.Core.Analysis
 			{
 				case NumConstExpression numConstExpression:
 					return CreateNum(numConstExpression);
+				case DoubleConstExpression doubleConstExpression:
+					return CreateDouble(doubleConstExpression);
+				case BoolConstExpression boolConstExpression:
+					return CreateBool(boolConstExpression);
 				case VariableCreatingExpression varCreate:
 					return CreateVar(varCreate);
 				case VariableAccessExpression varAccess:
@@ -238,6 +242,16 @@ namespace EvolZero.Core.Analysis
 		}
 
 		protected virtual T CreateNum(NumConstExpression expr)
+		{
+			return default!;
+		}
+
+		protected virtual T CreateDouble(DoubleConstExpression expr)
+		{
+			return default!;
+		}
+
+		protected virtual T CreateBool(BoolConstExpression expr)
 		{
 			return default!;
 		}

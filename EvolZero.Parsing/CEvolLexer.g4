@@ -20,6 +20,9 @@ DESTRUCTOR : 'dtor';
 REFO : 'refo';
 REF : 'ref';
 OWN : 'own';
+CONST : 'const';
+TRUE : 'true';
+FALSE : 'false';
 
 // Операторы и знаки
 ASSIGN   : '=';

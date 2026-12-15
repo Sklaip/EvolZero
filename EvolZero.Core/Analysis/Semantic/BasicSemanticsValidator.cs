@@ -112,6 +112,63 @@ namespace EvolZero.Core.Analysis.Semantic
 			return dtorDesc;
 		}
 
+		public void ReportError(string message, PositionInSources pos)
+		{
+			_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", message, pos);
+		}
+
+		public void ReportError(string code, string message, PositionInSources pos)
+		{
+			_errorsBag.AddError(COMPILATION_LAYER, code, message, pos);
+		}
+
+		public bool ValidateConstType(TypeSpec declaring, PositionInSources pos)
+		{
+			if (!declaring.Type.IsBaseType || declaring.IsRef || declaring.QualifiersExists || declaring.Type.Name == "void")
+			{
+				_errorsBag.AddError(COMPILATION_LAYER, "C001", "Const can only be a primitive type", pos);
+				return false;
+			}
+			return true;
+		}
+
+		public void ReportConstMissingInitializer(PositionInSources pos)
+		{
+			_errorsBag.AddError(COMPILATION_LAYER, "C002", "Const must have an initializer", pos);
+		}
+
+		public bool ValidateConstAssignmentTarget(bool isConstTarget, bool isField, PositionInSources pos)
+		{
+			if (!isConstTarget) return true;
+			_errorsBag.AddError(COMPILATION_LAYER, "C003", isField ? "Cannot assign to const field" : "Cannot assign to const variable", pos);
+			return false;
+		}
+
+		public void ReportConstInitializerNotCompileTime(PositionInSources pos)
+		{
+			_errorsBag.AddError(COMPILATION_LAYER, "C004", "Const initializer must be a compile-time constant expression", pos);
+		}
+
+		public void ReportConstTypeMismatch(PositionInSources pos)
+		{
+			_errorsBag.AddError(COMPILATION_LAYER, "C005", "Cannot assign a value of the specified type to const", pos);
+		}
+
+		public bool ValidateConstArraySize(bool evaluatedAsInt, bool isNegative, PositionInSources pos)
+		{
+			if (!evaluatedAsInt)
+			{
+				_errorsBag.AddError(COMPILATION_LAYER, "C006", "Array size must be a compile-time integer constant", pos);
+				return false;
+			}
+			if (isNegative)
+			{
+				_errorsBag.AddError(COMPILATION_LAYER, "C007", "Array size must be non-negative", pos);
+				return false;
+			}
+			return true;
+		}
+
 		public void HandleIfStatementArgument(Expression condition, PositionInSources pos)
 		{
 			if (condition.ResultTypeSpec.Type != TypeNameToTypeDesc("bool"))
@@ -688,11 +745,6 @@ namespace EvolZero.Core.Analysis.Semantic
 		{
 			var ulongType = _membersFinder.FindType("ulong");
 			return !_typeAnalyzer.CheckTypeMatching(typeSpec, new TypeSpec(ulongType), out _);
-		}
-
-		public void ReportError(string message, PositionInSources pos)
-		{
-			_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", message, pos);
 		}
 
 		private TypeDesc TypeNameToTypeDesc(string typeName)

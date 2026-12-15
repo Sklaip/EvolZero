@@ -85,13 +85,35 @@ namespace EvolZero.Parsing
 
 			_currentClassConstructorHandled = false;
 			_currentClassFieldInitializers = context.fieldDecl()
-				.Where(f => f.ASSIGN() != null)
 				.Select(f => (f.IDENTIFIER().GetText(), f))
 				.ToList();
 
+			// register const fields first (no runtime init)
+			foreach (var (name, fieldCtx) in _currentClassFieldInitializers)
+			{
+				bool isConst = fieldCtx.extraModifier()?.Any(x => x.CONST() != null) ?? false;
+				if (!isConst) continue;
+				SetCurrentPosition(fieldCtx);
+				if (fieldCtx.ASSIGN() == null)
+				{
+					_semanticAnalyzer.ReportConstRequiresInitializer(_semanticAnalyzer.CurrentPosition);
+					continue;
+				}
+				var typeSpec = ParseTypeSpec(fieldCtx.typeSpec());
+				if (typeSpec == null) continue;
+				if (!_semanticAnalyzer.ValidateConstType(typeSpec.Value, _semanticAnalyzer.CurrentPosition)) continue;
+				var value = VisitField(fieldCtx);
+				if (value == null) continue;
+				if (!_semanticAnalyzer.TryEvaluateConstExpression(value, typeSpec.Value, out var cv, _semanticAnalyzer.CurrentPosition)) continue;
+				if (cv != null)
+				{
+					_semanticAnalyzer.RegisterConstField(name, typeSpec.Value, cv);
+				}
+			}
+
 			base.VisitClassDecl(context);
 
-			if (!_currentClassConstructorHandled && (_currentClassFieldInitializers.Count > 0 || _semanticAnalyzer.CurrentClassHasRefFields()))
+			if (!_currentClassConstructorHandled)
 			{
 				_semanticAnalyzer.EnterToConstructor([]);
 				InjectFieldInitializers();
@@ -117,6 +139,9 @@ namespace EvolZero.Parsing
 		{
 			foreach (var (name, initExpr) in _currentClassFieldInitializers)
 			{
+				bool isConst = initExpr.extraModifier()?.Any(x => x.CONST() != null) ?? false;
+				if (isConst) continue;
+				if (initExpr.ASSIGN() == null) continue;
 				SetCurrentPosition(initExpr);
 				var value = VisitField(initExpr);
 				if (value == null) continue;
@@ -242,6 +267,7 @@ namespace EvolZero.Parsing
 			SetCurrentPosition(context);
 
 			var ctx = context.fieldDecl();
+			bool isConst = ctx.extraModifier()?.Any(x => x.CONST() != null) ?? false;
 
 			var typeSpec_ = ParseTypeSpec(ctx.typeSpec());
 			if (typeSpec_ == null)
@@ -255,6 +281,35 @@ namespace EvolZero.Parsing
 			var varName = ctx.IDENTIFIER().ToString();
 
 			if (varName == null) throw new NotImplementedException();
+
+			if (isConst)
+			{
+				if (ctx.ASSIGN() == null)
+				{
+					_semanticAnalyzer.ReportConstRequiresInitializer(_semanticAnalyzer.CurrentPosition);
+					_semanticAnalyzer.CurrentPosition = lastPos;
+					return new StubForErrorExpression(_semanticAnalyzer.CurrentPosition);
+				}
+
+				if (!_semanticAnalyzer.ValidateConstType(typeSpec, _semanticAnalyzer.CurrentPosition))
+				{
+					_semanticAnalyzer.CurrentPosition = lastPos;
+					return new StubForErrorExpression(_semanticAnalyzer.CurrentPosition);
+				}
+
+				var value = Visit(ctx.expression());
+				if (value == null) throw new NotImplementedException();
+
+				if (!_semanticAnalyzer.TryEvaluateConstExpression(value, typeSpec, out var constValue, _semanticAnalyzer.CurrentPosition))
+				{
+					_semanticAnalyzer.CurrentPosition = lastPos;
+					return new StubForErrorExpression(_semanticAnalyzer.CurrentPosition);
+				}
+
+				_semanticAnalyzer.RegisterConstLocal(varName, typeSpec, constValue!, _semanticAnalyzer.CurrentPosition);
+				_semanticAnalyzer.CurrentPosition = lastPos;
+				return null;
+			}
 
 			Expression varAccessing = _semanticAnalyzer.CreateLocalVariable(varName, typeSpec);
 
@@ -509,7 +564,41 @@ namespace EvolZero.Parsing
 				return null;
 			}
 
-			return new TypeSpec(typeDesc, QualifierWorkpiece.ToQualifiers(qualifiers), configuredGenerics);
+			Qualifier[] resolvedQualifiers;
+			try
+			{
+				resolvedQualifiers = ResolveQualifiers(qualifiers);
+			}
+			catch (InvalidOperationException)
+			{
+				return null;
+			}
+
+			return new TypeSpec(typeDesc, resolvedQualifiers, configuredGenerics);
+		}
+
+		private Qualifier[] ResolveQualifiers(List<QualifierWorkpiece> qualifiers)
+		{
+			var result = new List<Qualifier>();
+			for (int i = 0; i < qualifiers.Count; i++)
+			{
+				var q = qualifiers[i];
+				if (q.Kind == "array" && q.SizeExpression != null)
+				{
+					var sizeExpr = Visit(q.SizeExpression);
+					if (sizeExpr == null)
+						throw new InvalidOperationException("Array size is not a constant expression");
+
+					if (!_semanticAnalyzer.TryEvaluateArraySize(sizeExpr, out ulong size, _semanticAnalyzer.CurrentPosition))
+						throw new InvalidOperationException("Array size is not a constant integer expression");
+
+					q.ArraySize = size;
+					q.SizeExpression = null;
+				}
+
+				result.AddRange(q.ToQualifiers());
+			}
+			return result.ToArray();
 		}
 
 		public override Expression? VisitNumberExpr([NotNull] CEvolParser.NumberExprContext context)
@@ -518,8 +607,17 @@ namespace EvolZero.Parsing
 			SetCurrentPosition(context);
 
 			var value = context.NUMBER().GetText();
-			var num = BigInteger.Parse(value);
 
+			if (value.Contains('.'))
+			{
+				double d = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
+				if (context.MINUS() != null) d = -d;
+				var res = _semanticAnalyzer.CreateDouble(d);
+				_semanticAnalyzer.CurrentPosition = lastPos;
+				return res;
+			}
+
+			var num = BigInteger.Parse(value);
 			if (context.MINUS() != null) num *= -1;
 
 			if (num >= 0 && num <= 255)
@@ -536,6 +634,24 @@ namespace EvolZero.Parsing
 				_semanticAnalyzer.CurrentPosition = lastPos;
 				return res;
 			}
+		}
+
+		public override Expression? VisitTrueExpr([NotNull] CEvolParser.TrueExprContext context)
+		{
+			var lastPos = _semanticAnalyzer.CurrentPosition;
+			SetCurrentPosition(context);
+			var res = _semanticAnalyzer.CreateBool(true);
+			_semanticAnalyzer.CurrentPosition = lastPos;
+			return res;
+		}
+
+		public override Expression? VisitFalseExpr([NotNull] CEvolParser.FalseExprContext context)
+		{
+			var lastPos = _semanticAnalyzer.CurrentPosition;
+			SetCurrentPosition(context);
+			var res = _semanticAnalyzer.CreateBool(false);
+			_semanticAnalyzer.CurrentPosition = lastPos;
+			return res;
 		}
 
 		public override Expression? VisitStringExpr([NotNull] CEvolParser.StringExprContext context)

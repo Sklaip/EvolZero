@@ -16,20 +16,26 @@ namespace EvolZero.Core.Analysis
 		private readonly BasicSemanticsValidator _semanticsValidator;
 
 		private Stack<CodeBlock> _blocks = new();
+		private readonly Dictionary<TypeDesc, Dictionary<string, ConstValue>> _constFieldValues = new();
 
 		public PositionInSources CurrentPosition { get; set; }
 
-		private class Var(TypeSpec type, bool isInit)
+		private class Var(TypeSpec type, bool isInit, bool isConst = false, ConstValue? constValue = null)
 		{
 			public TypeSpec Type { get; set; } = type;
 			public bool IsInit { get; set; } = isInit;
+			public bool IsConst { get; set; } = isConst;
+			public ConstValue? ConstValue { get; set; } = constValue;
 		}
 
-		private class Field(VariableDesc type, bool isInit)
+		private class Field(VariableDesc type, bool isInit, bool isConst = false, ConstValue? constValue = null)
 		{
 			public VariableDesc Type { get; set; } = type;
 			public bool IsInit { get; set; } = isInit;
+			public bool IsConst { get; set; } = isConst;
+			public ConstValue? ConstValue { get; set; } = constValue;
 		}
+
 
 		private class CodeBlock
 		{
@@ -86,6 +92,8 @@ namespace EvolZero.Core.Analysis
 		public void EnterToClass(string className)
 		{
 			var typeDesc = _semanticsValidator.GetType(className);
+			if (!_constFieldValues.ContainsKey(typeDesc))
+				_constFieldValues[typeDesc] = new Dictionary<string, ConstValue>();
 			var childs = new List<ILogicModel>();
 			var statement = new ClassStatement(typeDesc, childs, CurrentPosition);
 
@@ -93,6 +101,17 @@ namespace EvolZero.Core.Analysis
 			block.StatementChilds.Add(statement);
 
 			_blocks.Push(new CodeBlock(statement, childs, [], null, null, statement));
+		}
+
+		private Dictionary<string, Field> BuildClassFields(ClassStatement currentClass)
+		{
+			_constFieldValues.TryGetValue(currentClass.TypeDesc, out var cmap);
+			return currentClass.TypeDesc.Variables.Values.Select(x =>
+			{
+				ConstValue? cv = null;
+				if (x.IsConst && cmap != null) cmap.TryGetValue(x.Name, out cv);
+				return (x.Name, new Field(x, true, x.IsConst, cv));
+			}).ToDictionary();
 		}
 
 		private void EnterToMethod(CodeBlock block, ClassStatement currentClass, string funcName, List<(TypeSpec Type, string Name)> parameters)
@@ -119,7 +138,7 @@ namespace EvolZero.Core.Analysis
 				variables[param.Name] = new(param.Type, true);
 			}
 
-			var classFields = currentClass.TypeDesc.Variables.Values.Select(x => (x.Name, new Field(x, true))).ToDictionary();
+			var classFields = BuildClassFields(currentClass);
 
 			_blocks.Push(new CodeBlock(statement, childs, variables, classFields, statement, currentClass));
 		}
@@ -190,7 +209,14 @@ namespace EvolZero.Core.Analysis
 				variables[param.Name] = new(param.Type, true);
 			}
 
-			var classFields = currentClass?.TypeDesc.Variables.Values.Select(x => (x.Name, new Field(x, false))).ToDictionary();
+			Dictionary<string, ConstValue>? cmap = null;
+			if (currentClass != null) _constFieldValues.TryGetValue(currentClass.TypeDesc, out cmap);
+			var classFields = currentClass?.TypeDesc.Variables.Values.Select(x =>
+			{
+				ConstValue? cv = null;
+				if (x.IsConst && cmap != null) cmap.TryGetValue(x.Name, out cv);
+				return (x.Name, new Field(x, x.IsConst, x.IsConst, cv));
+			}).ToDictionary();
 
 			_blocks.Push(new CodeBlock(statement, childs, variables, classFields, statement, currentClass));
 		}
@@ -582,6 +608,17 @@ namespace EvolZero.Core.Analysis
 				return new StubForErrorExpression(CurrentPosition);
 			}
 
+			// Inline const field access
+			if (variable.IsConst)
+			{
+				var owner = instanceGetting.ResultTypeSpec.Type;
+				if (_constFieldValues.TryGetValue(owner, out var cmap) && cmap.TryGetValue(fieldName, out var cv))
+				{
+					var lit = MakeConstLiteral(cv, variable.Declaring);
+					if (lit != null) return lit;
+				}
+			}
+
 			instanceGetting = AutoDereferenceIfPointer(instanceGetting);
 			var resultType = _refsManager.FillGeneric(variable.Declaring, instanceGetting.ResultTypeSpec.ConfiguredGenericParams);
 
@@ -710,6 +747,12 @@ namespace EvolZero.Core.Analysis
 			var leftAccessor = AutoDereferenceIfPointer(left);
 			var rightAccessor = AutoDereferenceIfPointer(right);
 
+			// const folding (supports int and double compile-time evaluation)
+			if (TryFoldArithmeticConst(leftAccessor, rightAccessor, operation, out var folded))
+			{
+				return folded!;
+			}
+
 			if (!_semanticsValidator.ValidateArithmeticOperands(leftAccessor.ResultTypeSpec, rightAccessor.ResultTypeSpec, operand, CurrentPosition))
 			{
 				return new StubForErrorExpression(CurrentPosition);
@@ -720,6 +763,59 @@ namespace EvolZero.Core.Analysis
 			rightAccessor = ImplicitIntExtenssion(rightAccessor, resultType);
 
 			return new SimpleBinaryOperationExpression(operation, leftAccessor, rightAccessor, resultType, CurrentPosition);
+		}
+
+		private bool TryFoldArithmeticConst(Expression left, Expression right, BinaryOperation operation, out Expression? folded)
+		{
+			folded = null;
+			if (!TryEvaluateConst(left, out var l) || !TryEvaluateConst(right, out var r))
+				return false;
+
+			if (l.ValueKind == ConstValue.Kind.Int && r.ValueKind == ConstValue.Kind.Int)
+			{
+				BigInteger res;
+				switch (operation)
+				{
+					case BinaryOperation.Sum: res = l.Int + r.Int; break;
+					case BinaryOperation.Sub: res = l.Int - r.Int; break;
+					case BinaryOperation.Multiple: res = l.Int * r.Int; break;
+					case BinaryOperation.Division:
+						if (r.Int == 0) return false;
+						res = l.Int / r.Int; break;
+					default: return false;
+				}
+				var resultType = GetWiderType(left.ResultTypeSpec, right.ResultTypeSpec);
+				if (resultType.Type is FloatTypeDesc)
+				{
+					folded = new DoubleConstExpression(resultType, (double)res, CurrentPosition);
+				}
+				else
+				{
+					folded = new NumConstExpression(resultType, GetBaseType(resultType), res, CurrentPosition);
+				}
+				return true;
+			}
+
+			if ((l.ValueKind == ConstValue.Kind.Double || l.ValueKind == ConstValue.Kind.Int) &&
+				(r.ValueKind == ConstValue.Kind.Double || r.ValueKind == ConstValue.Kind.Int))
+			{
+				double ld = l.ValueKind == ConstValue.Kind.Double ? l.Double : (double)l.Int;
+				double rd = r.ValueKind == ConstValue.Kind.Double ? r.Double : (double)r.Int;
+				double res;
+				switch (operation)
+				{
+					case BinaryOperation.Sum: res = ld + rd; break;
+					case BinaryOperation.Sub: res = ld - rd; break;
+					case BinaryOperation.Multiple: res = ld * rd; break;
+					case BinaryOperation.Division: res = ld / rd; break;
+					default: return false;
+				}
+				var doubleType = new TypeSpec(_semanticsValidator.GetType("double"));
+				folded = new DoubleConstExpression(doubleType, res, CurrentPosition);
+				return true;
+			}
+
+			return false;
 		}
 
 		public Expression Compare(Expression left, Expression right, CompareOperator compareOperator)
@@ -831,6 +927,16 @@ namespace EvolZero.Core.Analysis
 			return new NumConstExpression(new TypeSpec(_semanticsValidator.IntType), BaseTypes.Int, num, CurrentPosition);
 		}
 
+		public Expression CreateDouble(double num)
+		{
+			return new DoubleConstExpression(new TypeSpec(_semanticsValidator.GetType("double")), num, CurrentPosition);
+		}
+
+		public Expression CreateBool(bool value)
+		{
+			return new BoolConstExpression(new TypeSpec(_semanticsValidator.GetType("bool")), value, CurrentPosition);
+		}
+
 		public Expression CreateShort(BigInteger num)
 		{
 			return new NumConstExpression(new TypeSpec(_semanticsValidator.GetType("short")), BaseTypes.Short, num, CurrentPosition);
@@ -862,7 +968,7 @@ namespace EvolZero.Core.Analysis
 			}
 
 			Expression res = new VariableCreatingExpression(name, declaring, false, CurrentPosition);
-			block.Variables[name] = new(declaring, !declaring.IsRef && declaring.Type.IsBaseType);
+			block.Variables[name] = new(declaring, !declaring.IsRef && declaring.Type.IsBaseType, false, null);
 
 			if (declaring.IsRef)
 			{
@@ -872,6 +978,307 @@ namespace EvolZero.Core.Analysis
 			_refsManager.AddTypeIfGeneric(declaring);
 
 			return res;
+		}
+
+		public bool ValidateConstType(TypeSpec declaring, PositionInSources pos)
+		{
+			return _semanticsValidator.ValidateConstType(declaring, pos);
+		}
+
+		public void ReportConstRequiresInitializer(PositionInSources pos)
+		{
+			_semanticsValidator.ReportConstMissingInitializer(pos);
+		}
+
+		public void RegisterConstLocal(string name, TypeSpec declaring, ConstValue value, PositionInSources pos)
+		{
+			CodeBlock block = _blocks.Peek();
+			if (!_semanticsValidator.ValidateLocalVariableDeclaration(block.Variables.ContainsKey(name), name, pos))
+			{
+				return;
+			}
+			block.Variables[name] = new(declaring, true, true, value);
+		}
+
+		public Expression? MakeConstLiteral(ConstValue value, TypeSpec targetType)
+		{
+			switch (value.ValueKind)
+			{
+				case ConstValue.Kind.Bool:
+					if (targetType.Type.Name != "bool") return null;
+					return new BoolConstExpression(new TypeSpec(_semanticsValidator.GetType("bool")), value.Bool, CurrentPosition);
+				case ConstValue.Kind.Double:
+					if (targetType.Type is not FloatTypeDesc) return null;
+					return new DoubleConstExpression(targetType, value.Double, CurrentPosition);
+				case ConstValue.Kind.Int:
+					if (targetType.Type is IntegerTypeDesc)
+						return new NumConstExpression(targetType, GetBaseType(targetType), value.Int, CurrentPosition);
+					if (targetType.Type is FloatTypeDesc)
+						return new DoubleConstExpression(targetType, (double)value.Int, CurrentPosition);
+					return null;
+				default:
+					return null;
+			}
+		}
+
+		private BaseTypes GetBaseType(TypeSpec type)
+		{
+			return type.Type.Name switch
+			{
+				"byte" => BaseTypes.Byte,
+				"short" => BaseTypes.Short,
+				"int" => BaseTypes.Int,
+				"long" => BaseTypes.Long,
+				"ulong" => BaseTypes.ULong,
+				"uint" => BaseTypes.UInt,
+				"ushort" => BaseTypes.UShort,
+				"sbyte" => BaseTypes.SByte,
+				_ => BaseTypes.Int
+			};
+		}
+
+		public bool TryEvaluateConstExpression(Expression expr, TypeSpec targetType, out ConstValue? value, PositionInSources pos)
+		{
+			value = null;
+			if (expr is StubForErrorExpression) return false;
+			if (!TryEvaluateConst(expr, out var eval))
+			{
+				_semanticsValidator.ReportConstInitializerNotCompileTime(pos);
+				return false;
+			}
+
+			var literal = MakeConstLiteralForTarget(eval, targetType);
+			if (literal == null)
+			{
+				_semanticsValidator.ReportConstTypeMismatch(pos);
+				return false;
+			}
+
+			value = eval.ValueKind == ConstValue.Kind.Int && targetType.Type is FloatTypeDesc
+				? ConstValue.FromDouble((double)eval.Int)
+				: (eval.ValueKind == ConstValue.Kind.Int ? ConstValue.FromInt(eval.Int) : (eval.ValueKind == ConstValue.Kind.Double ? ConstValue.FromDouble(eval.Double) : ConstValue.FromBool(eval.Bool)));
+			return true;
+		}
+
+		private ConstValue? MakeConstLiteralForTarget(ConstValue eval, TypeSpec targetType)
+		{
+			switch (eval.ValueKind)
+			{
+				case ConstValue.Kind.Bool:
+					return targetType.Type.Name == "bool" ? eval : null;
+				case ConstValue.Kind.Double:
+					if (targetType.Type is FloatTypeDesc) return eval;
+					return null;
+				case ConstValue.Kind.Int:
+					if (targetType.Type is IntegerTypeDesc) return eval;
+					if (targetType.Type is FloatTypeDesc) return ConstValue.FromDouble((double)eval.Int);
+					return null;
+				default:
+					return null;
+			}
+		}
+
+		public bool TryEvaluateArraySize(Expression expr, out ulong size, PositionInSources pos)
+		{
+			size = 0;
+			var evaluatedAsInt = TryEvaluateConst(expr, out var eval) && eval.ValueKind == ConstValue.Kind.Int;
+			var isNegative = evaluatedAsInt && eval.Int < 0;
+			if (!_semanticsValidator.ValidateConstArraySize(evaluatedAsInt, isNegative, pos))
+				return false;
+			size = (ulong)eval.Int;
+			return true;
+		}
+
+		private bool TryEvaluateConst(Expression expr, out ConstValue value)
+		{
+			value = ConstValue.FromInt(0);
+			expr = UnwrapConstExpr(expr);
+
+			if (expr is NumConstExpression num)
+			{
+				value = ConstValue.FromInt(num.Value);
+				return true;
+			}
+			if (expr is DoubleConstExpression dbl)
+			{
+				value = ConstValue.FromDouble(dbl.Value);
+				return true;
+			}
+			if (expr is BoolConstExpression b)
+			{
+				value = ConstValue.FromBool(b.Value);
+				return true;
+			}
+			if (expr is VariableAccessExpression varAccess)
+			{
+				var v = ResolveConstVar(varAccess.Name);
+				if (v == null) return false;
+				value = v;
+				return true;
+			}
+			if (expr is StructureFieldAccessExpression fieldAccess)
+			{
+				var f = ResolveConstField(fieldAccess);
+				if (f == null) return false;
+				value = f;
+				return true;
+			}
+			if (expr is IntToIntExtensionExpression intExt)
+			{
+				if (!TryEvaluateConst(intExt.NumGetting, out var inner) || inner.ValueKind != ConstValue.Kind.Int) return false;
+				value = ConstValue.FromInt(inner.Int);
+				return true;
+			}
+			if (expr is IntTruncExpression trunc)
+			{
+				if (!TryEvaluateConst(trunc.NumGetting, out var inner) || inner.ValueKind != ConstValue.Kind.Int) return false;
+				value = ConstValue.FromInt(inner.Int);
+				return true;
+			}
+			if (expr is IntToFloatExtensionExpression i2f)
+			{
+				if (!TryEvaluateConst(i2f.NumGetting, out var inner) || inner.ValueKind != ConstValue.Kind.Int) return false;
+				value = ConstValue.FromDouble((double)inner.Int);
+				return true;
+			}
+			if (expr is FloatToIntExpression f2i)
+			{
+				if (!TryEvaluateConst(f2i.NumGetting, out var inner) || inner.ValueKind != ConstValue.Kind.Double) return false;
+				value = ConstValue.FromInt((BigInteger)inner.Double);
+				return true;
+			}
+			if (expr is FloatToFloatExpression f2f)
+			{
+				if (!TryEvaluateConst(f2f.NumGetting, out var inner) || inner.ValueKind != ConstValue.Kind.Double) return false;
+				value = inner;
+				return true;
+			}
+			if (expr is CastExpression cast)
+			{
+				return TryEvaluateConst(cast.Expression, out value);
+			}
+			if (expr is SimpleBinaryOperationExpression bin)
+			{
+				return TryEvaluateBinary(bin, out value);
+			}
+			if (expr is CompareOperationExpression cmp)
+			{
+				return TryEvaluateCompare(cmp, out value);
+			}
+			if (expr is NotExpression notExpr)
+			{
+				if (!TryEvaluateConst(notExpr.Expression, out var inner)) return false;
+				if (inner.ValueKind == ConstValue.Kind.Bool) { value = ConstValue.FromBool(!inner.Bool); return true; }
+				if (inner.ValueKind == ConstValue.Kind.Int) { value = ConstValue.FromInt(~inner.Int); return true; }
+				return false;
+			}
+
+			return false;
+		}
+
+		private bool TryEvaluateBinary(SimpleBinaryOperationExpression bin, out ConstValue value)
+		{
+			value = ConstValue.FromInt(0);
+			if (!TryEvaluateConst(bin.LeftExpression, out var l) || !TryEvaluateConst(bin.RightExpression, out var r))
+				return false;
+
+			if (l.ValueKind == ConstValue.Kind.Int && r.ValueKind == ConstValue.Kind.Int)
+			{
+				switch (bin.OperationType)
+				{
+					case BinaryOperation.Sum: value = ConstValue.FromInt(l.Int + r.Int); return true;
+					case BinaryOperation.Sub: value = ConstValue.FromInt(l.Int - r.Int); return true;
+					case BinaryOperation.Multiple: value = ConstValue.FromInt(l.Int * r.Int); return true;
+					case BinaryOperation.Division: if (r.Int == 0) return false; value = ConstValue.FromInt(l.Int / r.Int); return true;
+					case BinaryOperation.BitAnd: value = ConstValue.FromInt(l.Int & r.Int); return true;
+					case BinaryOperation.BitOr: value = ConstValue.FromInt(l.Int | r.Int); return true;
+					case BinaryOperation.BitXor: value = ConstValue.FromInt(l.Int ^ r.Int); return true;
+					default: return false;
+				}
+			}
+
+			if ((l.ValueKind == ConstValue.Kind.Double || l.ValueKind == ConstValue.Kind.Int) && (r.ValueKind == ConstValue.Kind.Double || r.ValueKind == ConstValue.Kind.Int))
+			{
+				double ld = l.ValueKind == ConstValue.Kind.Double ? l.Double : (double)l.Int;
+				double rd = r.ValueKind == ConstValue.Kind.Double ? r.Double : (double)r.Int;
+				switch (bin.OperationType)
+				{
+					case BinaryOperation.Sum: value = ConstValue.FromDouble(ld + rd); return true;
+					case BinaryOperation.Sub: value = ConstValue.FromDouble(ld - rd); return true;
+					case BinaryOperation.Multiple: value = ConstValue.FromDouble(ld * rd); return true;
+					case BinaryOperation.Division: value = ConstValue.FromDouble(ld / rd); return true;
+					default: return false;
+				}
+			}
+
+			if (l.ValueKind == ConstValue.Kind.Bool && r.ValueKind == ConstValue.Kind.Bool)
+			{
+				switch (bin.OperationType)
+				{
+					case BinaryOperation.LogicalAnd: value = ConstValue.FromBool(l.Bool && r.Bool); return true;
+					case BinaryOperation.BitAnd: value = ConstValue.FromBool(l.Bool && r.Bool); return true;
+					case BinaryOperation.BitOr: value = ConstValue.FromBool(l.Bool || r.Bool); return true;
+					case BinaryOperation.BitXor: value = ConstValue.FromBool(l.Bool ^ r.Bool); return true;
+					default: return false;
+				}
+			}
+
+			return false;
+		}
+
+		private bool TryEvaluateCompare(CompareOperationExpression cmp, out ConstValue value)
+		{
+			value = ConstValue.FromBool(false);
+			if (!TryEvaluateConst(cmp.LeftExpression, out var l) || !TryEvaluateConst(cmp.RightExpression, out var r))
+				return false;
+			if (l.ValueKind != ConstValue.Kind.Int || r.ValueKind != ConstValue.Kind.Int)
+			{
+				// bool/float comparisons not supported in existing compare - keep false
+				return false;
+			}
+			int c = l.Int.CompareTo(r.Int);
+			bool res = cmp.CompareOperator switch
+			{
+				CompareOperator.Equal => c == 0,
+				CompareOperator.NotEqual => c != 0,
+				CompareOperator.LessThan => c < 0,
+				CompareOperator.GreaterThan => c > 0,
+				_ => false
+			};
+			value = ConstValue.FromBool(res);
+			return true;
+		}
+
+		private ConstValue? ResolveConstVar(string name)
+		{
+			foreach (var block in _blocks)
+			{
+				if (block.Variables.TryGetValue(name, out var v) && v.IsConst)
+					return v.ConstValue;
+			}
+			return null;
+		}
+
+		private ConstValue? ResolveConstField(StructureFieldAccessExpression fieldAccess)
+		{
+			// only this.field (const field) - allow when target is this/current class
+			var block = _blocks.Peek();
+			if (block.CurrentClassFields != null && block.CurrentClassFields.TryGetValue(fieldAccess.Field.Name, out var f) && f.IsConst)
+				return f.ConstValue;
+			return null;
+		}
+
+		private static bool IsConstLiteral(Expression expr) =>
+			UnwrapConstExpr(expr) is NumConstExpression or DoubleConstExpression or BoolConstExpression;
+
+		private static Expression UnwrapConstExpr(Expression expr)
+		{
+			while (true)
+			{
+				if (expr is DoNotAutoDereferenceIfPointerExpression d) { expr = d.Expression; continue; }
+				if (expr is PointerDereferenceExpression p) { expr = p.Target; continue; }
+				return expr;
+			}
 		}
 
 		private void InitializeVariable(Expression expr)
@@ -907,6 +1314,21 @@ namespace EvolZero.Core.Analysis
 		{
 			_semanticsValidator.CheckInitializable(expr, CurrentPosition);
 			if (CheckStubForError(varExpr, expr)) return new StubForErrorExpression(CurrentPosition);
+
+			// const assignment check
+			if (IsConstLiteral(varExpr))
+			{
+				_semanticsValidator.ValidateConstAssignmentTarget(true, false, CurrentPosition);
+				return new StubForErrorExpression(CurrentPosition);
+			}
+			if (varExpr is VariableAccessExpression va)
+			{
+				var block0 = _blocks.Peek();
+				if (block0.Variables.TryGetValue(va.Name, out var vmeta) && !_semanticsValidator.ValidateConstAssignmentTarget(vmeta.IsConst, false, CurrentPosition))
+				{
+					return new StubForErrorExpression(CurrentPosition);
+				}
+			}
 
 			InitializeVariable(varExpr);
 
@@ -953,18 +1375,45 @@ namespace EvolZero.Core.Analysis
 					return new StubForErrorExpression(CurrentPosition);
 				}
 
-				if (block.CurrentClassFields == null || !block.CurrentClassFields.TryGetValue(name, out var field))
+				if (block.CurrentClassFields != null && block.CurrentClassFields.TryGetValue(name, out var field))
 				{
-					_semanticsValidator.ReportVariableOrFieldNotDeclared(name, CurrentPosition);
-					return new StubForErrorExpression(CurrentPosition);
+					if (field.IsConst && field.ConstValue != null)
+					{
+						var lit = MakeConstLiteral(field.ConstValue, field.Type.Declaring);
+						if (lit != null) return lit;
+					}
+
+					TypeSpec fieldDeclaring = field.Type.Declaring;
+
+					Expression thisGetting = new AppealToThisExpression(currentClass, CurrentPosition);
+					thisGetting = new PointerDereferenceExpression(thisGetting, CurrentPosition);
+
+					return new StructureFieldAccessExpression(field.Type, thisGetting, fieldDeclaring, field.IsInit, CurrentPosition);
 				}
 
-				TypeSpec fieldDeclaring = field.Type.Declaring;
+				// field access from class-level context (no CurrentClassFields map yet)
+				if (currentClass.Variables.TryGetValue(name, out var fieldDesc))
+				{
+					if (fieldDesc.IsConst && _constFieldValues.TryGetValue(currentClass, out var cmap) && cmap.TryGetValue(name, out var cv))
+					{
+						var lit = MakeConstLiteral(cv, fieldDesc.Declaring);
+						if (lit != null) return lit;
+					}
 
-				Expression thisGetting = new AppealToThisExpression(currentClass, CurrentPosition);
-				thisGetting = new PointerDereferenceExpression(thisGetting, CurrentPosition);
+					TypeSpec fieldDeclaring = fieldDesc.Declaring;
+					Expression thisGetting = new AppealToThisExpression(currentClass, CurrentPosition);
+					thisGetting = new PointerDereferenceExpression(thisGetting, CurrentPosition);
+					return new StructureFieldAccessExpression(fieldDesc, thisGetting, fieldDeclaring, false, CurrentPosition);
+				}
 
-				return new StructureFieldAccessExpression(field.Type, thisGetting, fieldDeclaring, field.IsInit, CurrentPosition);
+				_semanticsValidator.ReportVariableOrFieldNotDeclared(name, CurrentPosition);
+				return new StubForErrorExpression(CurrentPosition);
+			}
+
+			if (value.IsConst && value.ConstValue != null)
+			{
+				var lit = MakeConstLiteral(value.ConstValue, value.Type);
+				if (lit != null) return lit;
 			}
 
 			_refsManager.AddTypeIfGeneric(value.Type);
@@ -980,6 +1429,20 @@ namespace EvolZero.Core.Analysis
 			return currentClass.Variables.Values.Any(v => v.Declaring.IsRef);
 		}
 
+		public bool TryEvaluateConstInitializer(Expression value, TypeSpec targetType, out ConstValue? constValue)
+		{
+			constValue = null;
+			return TryEvaluateConstExpression(value, targetType, out constValue, CurrentPosition);
+		}
+
+		public void RegisterConstField(string fieldName, TypeSpec type, ConstValue value)
+		{
+			var cls = _blocks.Peek().CurrentClass?.TypeDesc;
+			if (cls == null) return;
+			if (!_constFieldValues.ContainsKey(cls)) _constFieldValues[cls] = new Dictionary<string, ConstValue>();
+			_constFieldValues[cls][fieldName] = value;
+		}
+
 		public Expression FieldAssing(string fieldName, Expression value)
 		{
 			_semanticsValidator.CheckInitializable(value, CurrentPosition);
@@ -989,6 +1452,11 @@ namespace EvolZero.Core.Analysis
 			if (currentClass == null || block.CurrentClassFields == null || !block.CurrentClassFields.TryGetValue(fieldName, out var field))
 			{
 				_semanticsValidator.ReportFieldNotFound(CurrentPosition);
+				return new StubForErrorExpression(CurrentPosition);
+			}
+
+			if (!_semanticsValidator.ValidateConstAssignmentTarget(field.IsConst, true, CurrentPosition))
+			{
 				return new StubForErrorExpression(CurrentPosition);
 			}
 

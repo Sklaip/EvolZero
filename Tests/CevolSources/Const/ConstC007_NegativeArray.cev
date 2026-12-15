@@ -1,0 +1,8 @@
+namespace Program;
+
+int main()
+{
+	const int n = -1;
+	int[n] arr;
+	return 0;
+}

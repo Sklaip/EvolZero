@@ -1,0 +1,35 @@
+namespace Program;
+
+extern infargs int printf(ref byte ptr);
+
+class Config
+{
+	public const int A = 1 + 2;
+	public const int B = A * 2;
+	public const bool Enabled = true;
+	public const bool Disabled = false;
+	public const double Pi = 1 + 2;
+	public int[A] Values;
+}
+
+int main()
+{
+	const int n = 1 + 2;
+	const int m = n * 2;
+	const double d = 1 + 2;
+	const bool yes = true;
+	const bool no = false;
+
+	int[n] arr;
+	arr[0] = m;
+
+	own Config c = val Config();
+	c.Values[0] = 7;
+
+	printf(ref "%d %d\n", arr[0], c.Values[0]);
+	printf(ref "%d %d %d\n", n, c.A, c.B);
+	if (yes) { printf(ref "%d\n", 1); }
+	if (c.Enabled) { printf(ref "%d\n", 1); }
+	printf(ref "%d\n", 3);
+	return 0;
+}

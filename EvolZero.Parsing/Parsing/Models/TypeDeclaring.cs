@@ -1,5 +1,6 @@
 ﻿using EvolZero.Core;
 using EvolZero.Core.MemebersModels;
+using static CEvolParser;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -16,7 +17,7 @@ namespace EvolZero.Parsing.Models
 
     public record DestructorSignature(string[] modifiers, AccessModifier Access, PositionInSources Pos = default);
 
-    public record VariableSignature(string Name, TypeDeclaring Type, AccessModifier Access);
+    public record VariableSignature(string Name, TypeDeclaring Type, AccessModifier Access, bool IsConst, PositionInSources Pos = default, CEvolParser.ExpressionContext? InitExpr = null);
 
     public record ClassSignature(string Name, List<ConstructorSignature> Ctors, List<DestructorSignature> Dtors, 
 		Dictionary<string, List<FuncSignature>> Functions, Dictionary<string, VariableSignature> Fields, List<string> GenericParams);

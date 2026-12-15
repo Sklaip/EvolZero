@@ -192,6 +192,16 @@ namespace EvolZero.Generation
 			return _codeGenerator.CreateIntConst(num, expr.IntType);
 		}
 
+		protected override IValueAccessor CreateDouble(DoubleConstExpression expr)
+		{
+			return _codeGenerator.CreateDoubleConst(expr.Value, expr.IntType);
+		}
+
+		protected override IValueAccessor CreateBool(BoolConstExpression expr)
+		{
+			return _codeGenerator.CreateBoolConst(expr.Value);
+		}
+
 		protected override IValueAccessor CreateVar(VariableCreatingExpression expr)
 		{
 			var varAccessor = _codeGenerator.CreateVar(expr.Name, GetActualTypeRef(expr.ResultTypeSpec));

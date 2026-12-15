@@ -395,12 +395,28 @@ namespace EvolZero.Generation
                 case BaseTypes.Long:
                     typeRef = _context.Int64Type;
                     break;
+                case BaseTypes.Bool:
+                    typeRef = _context.Int1Type;
+                    break;
                 default:
                     throw new NotImplementedException();
             }
 
             LLVMValueRef constValue = LLVMValueRef.CreateConstInt(typeRef, value);
             return new SimpleValueAccessor(constValue, typeRef);
+        }
+
+        public IValueAccessor CreateDoubleConst(double value, BaseTypes type)
+        {
+            LLVMTypeRef typeRef = type == BaseTypes.Float ? _context.FloatType : _context.DoubleType;
+            LLVMValueRef constValue = LLVMValueRef.CreateConstReal(typeRef, value);
+            return new SimpleValueAccessor(constValue, typeRef);
+        }
+
+        public IValueAccessor CreateBoolConst(bool value)
+        {
+            LLVMValueRef constValue = LLVMValueRef.CreateConstInt(_context.Int1Type, value ? 1UL : 0UL);
+            return new SimpleValueAccessor(constValue, _context.Int1Type);
         }
 
         public IValueAccessor CreateGlobalArray(byte[] bytes)

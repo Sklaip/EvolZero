@@ -21,14 +21,19 @@ internal static class ParsingCommon
 	public static QualifierWorkpiece ParseArraySpec([NotNull] ArraySpecContext context)
 	{
 		var expr = context.expression();
-		var numExpr = expr as NumberExprContext;
+		if (expr == null)
+			return new QualifierWorkpiece("array");
 
-		if (numExpr == null) throw new NotImplementedException();
+		if (expr is NumberExprContext numExpr && numExpr.MINUS() == null)
+		{
+			var value = numExpr.NUMBER().GetText();
+			if (!value.Contains('.'))
+			{
+				return new QualifierWorkpiece("array", ulong.Parse(value));
+			}
+		}
 
-		var value = numExpr.NUMBER().GetText();
-		var num = ulong.Parse(value);
-
-		return new QualifierWorkpiece("array", num);
+		return new QualifierWorkpiece("array", expr);
 	}
 
 	public static List<QualifierWorkpiece> ParseQualifiers([NotNull] TypeSpecContext context)
