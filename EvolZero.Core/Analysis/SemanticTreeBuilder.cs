@@ -369,7 +369,7 @@ namespace EvolZero.Core.Analysis
 				return;
 
 			returnResult = AutoDereferenceIfPointer(returnResult, true);
-			bool needCast = _semanticsValidator.CheeckNeedCastReturnResult(currentFunction, returnResult, CurrentPosition);
+			bool needCast = _semanticsValidator.CheckNeedCastReturnResult(currentFunction, returnResult, CurrentPosition);
 
 			if (needCast && (returnResult.ResultTypeSpec.Type is IntegerTypeDesc or FloatTypeDesc))
 			{

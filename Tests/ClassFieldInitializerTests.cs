@@ -10,7 +10,7 @@ namespace Tests;
 /// конструктора класса (а для класса без явного конструктора — в синтезированный
 /// конструктор по умолчанию), после чего тело конструктора может переопределить
 /// значение. Любое refo/ref-поле, не инициализированное к выходу из конструктора,
-/// отвергается на слое BasicSemanticsValidator с кодом DOLBAEB.
+/// отвергается на слое BasicSemanticsValidator с кодом CE0302.
 /// </summary>
 public sealed class ClassFieldInitializerTests : IDisposable
 {
@@ -41,7 +41,7 @@ public sealed class ClassFieldInitializerTests : IDisposable
 	{
 		// refo-поле (владеющая ссылка) обязано быть инициализировано в конструкторе.
 		TestAssertions.AssertCompilationFails(
-			_compiler, "ClassFieldInitializer", "ClassFieldInit_MissingRefField.cev", "DOLBAEB");
+			_compiler, "ClassFieldInitializer", "ClassFieldInit_MissingRefField.cev", "CE0302");
 	}
 
 	[Fact]
@@ -49,7 +49,7 @@ public sealed class ClassFieldInitializerTests : IDisposable
 	{
 		// ref-поле (заимствованная ссылка) тоже обязано быть инициализировано.
 		TestAssertions.AssertCompilationFails(
-			_compiler, "ClassFieldInitializer", "ClassFieldInit_MissingRefbField.cev", "DOLBAEB");
+			_compiler, "ClassFieldInitializer", "ClassFieldInit_MissingRefbField.cev", "CE0302");
 	}
 
 	[Fact]
@@ -57,7 +57,7 @@ public sealed class ClassFieldInitializerTests : IDisposable
 	{
 		// Класс без явного конструктора: проверка идёт по синтезированному конструктору.
 		TestAssertions.AssertCompilationFails(
-			_compiler, "ClassFieldInitializer", "ClassFieldInit_MissingRefFieldImplicit.cev", "DOLBAEB");
+			_compiler, "ClassFieldInitializer", "ClassFieldInit_MissingRefFieldImplicit.cev", "CE0302");
 	}
 
 	public void Dispose()

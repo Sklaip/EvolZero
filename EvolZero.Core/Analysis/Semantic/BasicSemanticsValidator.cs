@@ -1,4 +1,4 @@
-﻿using EvolZero.Core.LogicModels.Expressions;
+using EvolZero.Core.LogicModels.Expressions;
 using EvolZero.Core.LogicModels.Statements;
 using EvolZero.Core.MemebersModels;
 
@@ -23,7 +23,7 @@ namespace EvolZero.Core.Analysis.Semantic
 			_errorsBag = errorsBag;
 		}
 
-		public MethodDesc? LoadMethodDesc(ClassStatement currentClass, string funcName, 
+		public MethodDesc? LoadMethodDesc(ClassStatement currentClass, string funcName,
 			List<(TypeSpec Type, string Name)> parameters, PositionInSources pos)
 		{
 			MethodDesc? methodDesc = null;
@@ -33,7 +33,9 @@ namespace EvolZero.Core.Analysis.Semantic
 			var functions = _membersFinder.FindMethod(currentClass.TypeDesc, funcName);
 			if (functions == null)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "A function with that name was not found", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0108",
+					$"Метод '{funcName}' не найден в типе '{currentClass.TypeDesc.Name}'.", pos);
+				_membersFinder.ClearCurrentType();
 				return null;
 			}
 
@@ -43,7 +45,8 @@ namespace EvolZero.Core.Analysis.Semantic
 
 			if (methodDesc == null)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Function overload with specified arguments could not be found", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0109",
+					$"Не найдена подходящая перегрузка метода '{funcName}' типа '{currentClass.TypeDesc.Name}' с аргументами ({FormatParameters(parameters)}).", pos);
 			}
 
 			return methodDesc;
@@ -55,7 +58,8 @@ namespace EvolZero.Core.Analysis.Semantic
 			var functions = _membersFinder.FindFunction(funcName);
 			if (functions == null)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "A function with that name was not found", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0106",
+					$"Функция '{funcName}' не найдена в текущем контексте.", pos);
 				return null;
 			}
 
@@ -63,19 +67,21 @@ namespace EvolZero.Core.Analysis.Semantic
 
 			if (funcDesc == null)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Function overload with specified arguments could not be found", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0107",
+					$"Не найдена подходящая перегрузка функции '{funcName}' с аргументами ({FormatParameters(parameters)}).", pos);
 				return null;
 			}
 
 			return funcDesc;
 		}
 
-		public ConstructorDesc? LoadConstructorDesc(ClassStatement? currentClass,  List<(TypeSpec Type, string Name)> parameters, PositionInSources pos)
+		public ConstructorDesc? LoadConstructorDesc(ClassStatement? currentClass, List<(TypeSpec Type, string Name)> parameters, PositionInSources pos)
 		{
 			ConstructorDesc? ctorDesc = null;
 			if (currentClass == null)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Declaring a constructor outside of a class is not allowed", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0602",
+					"Объявление конструктора вне класса недопустимо.", pos);
 				return null;
 			}
 
@@ -85,19 +91,21 @@ namespace EvolZero.Core.Analysis.Semantic
 
 			if (ctorDesc == null)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Constructor with specified arguments could not be found", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0110",
+					$"Не найден подходящий конструктор типа '{currentClass.TypeDesc.Name}' с параметрами ({FormatParameters(parameters)}).", pos);
 			}
 
 			return ctorDesc;
 		}
 
-		public DestructorDesc? LoadDestructorDesc(ClassStatement? currentClass,  PositionInSources pos)
+		public DestructorDesc? LoadDestructorDesc(ClassStatement? currentClass, PositionInSources pos)
 		{
 			DestructorDesc? dtorDesc = null;
 
 			if (currentClass == null)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Declaring a constructor outside of a class is not allowed", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0602",
+					"Объявление деструктора вне класса недопустимо.", pos);
 				return null;
 			}
 
@@ -106,7 +114,8 @@ namespace EvolZero.Core.Analysis.Semantic
 
 			if (dtorDesc == null)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Destructor with specified arguments could not be found", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0111",
+					$"Не найден подходящий деструктор типа '{currentClass.TypeDesc.Name}'.", pos);
 			}
 
 			return dtorDesc;
@@ -114,10 +123,7 @@ namespace EvolZero.Core.Analysis.Semantic
 
 		public void HandleIfStatementArgument(Expression condition, PositionInSources pos)
 		{
-			if (condition.ResultTypeSpec.Type != TypeNameToTypeDesc("bool"))
-			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "The expression passed to 'if' must be of type bool", pos);
-			}
+			ValidateBoolCondition(condition, "if", pos);
 		}
 
 		public IfStatement? HandleIfElseStatement(Statement ifStatement, Expression condition, PositionInSources pos)
@@ -125,13 +131,11 @@ namespace EvolZero.Core.Analysis.Semantic
 			var parent = ifStatement as IfStatement;
 			if (parent == null)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Блок else if должен соответствовать блоку if", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0602",
+					"Блок 'else if' должен следовать за блоком 'if'.", pos);
 			}
 
-			if (condition.ResultTypeSpec.Type != TypeNameToTypeDesc("bool"))
-			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "The expression passed to 'if' must be of type bool", pos);
-			}
+			ValidateBoolCondition(condition, "else if", pos);
 
 			return parent;
 		}
@@ -141,12 +145,14 @@ namespace EvolZero.Core.Analysis.Semantic
 			var parent = ifStatement as IfStatement;
 			if (parent == null)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Блок else if должен соответствовать блоку if", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0602",
+					"Блок 'else' должен следовать за блоком 'if'.", pos);
 			}
 
 			if (parent?.ElseStatement != null)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Блоку if должен соответствовать один блок else", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0602",
+					"У блока 'if' может быть только один блок 'else'.", pos);
 			}
 
 			return parent;
@@ -154,35 +160,33 @@ namespace EvolZero.Core.Analysis.Semantic
 
 		public void HandleWhileStatementArgument(Expression condition, PositionInSources pos)
 		{
-			if (condition.ResultTypeSpec.Type != TypeNameToTypeDesc("bool"))
-			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "The expression passed to 'while' must be of type bool", pos);
-			}
+			ValidateBoolCondition(condition, "while", pos);
 		}
 
-		public bool CheeckNeedCastReturnResult(IFunctionalBlockStatement functionalBlock, Expression returnResult, PositionInSources pos)
+		public bool CheckNeedCastReturnResult(IFunctionalBlockStatement functionalBlock, Expression returnResult, PositionInSources pos)
 		{
 			bool needCast = false;
 			if (!_typeAnalyzer.CheckTypeMatching(functionalBlock.ReturnType, returnResult.ResultTypeSpec, out needCast))
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Invalid return type", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0202",
+					$"Несовместимый тип возвращаемого значения: ожидается '{functionalBlock.ReturnType}', получен '{returnResult.ResultTypeSpec}'.", pos);
 			}
 
 			return needCast;
 		}
 
-		public FuncDesc? LoadFuncDescToCall(string name, Expression[] arguments, ClassStatement? currentClass, 
+		public FuncDesc? LoadFuncDescToCall(string name, Expression[] arguments, ClassStatement? currentClass,
 			out TypeSpec?[] argumentsCasts, PositionInSources pos)
 		{
-			argumentsCasts = null;
+			argumentsCasts = [];
 
-			// TODO: внутри класса при вызове метода выдавать ошибку если сигнатура вызываемого метода пересекается с сигнатурой какой-то внешней функции
 			var functions = _membersFinder.FindFunction(name);
 			if (functions == null)
 			{
 				if (currentClass == null)
 				{
-					_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", $"Функция с именем {name} не существует в данном контексте.", pos);
+					_errorsBag.AddError(COMPILATION_LAYER, "CE0106",
+						$"Функция '{name}' с аргументами ({FormatArguments(arguments)}) не найдена в текущем контексте.", pos);
 				}
 
 				return null;
@@ -192,7 +196,8 @@ namespace EvolZero.Core.Analysis.Semantic
 
 			if (funcDesc == null)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", $"Отсутствует перегрузка функции {name} с требуемыми аргументами.", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0107",
+					$"Не найдена подходящая перегрузка функции '{name}' с аргументами ({FormatArguments(arguments)}).", pos);
 			}
 
 			return funcDesc;
@@ -203,12 +208,11 @@ namespace EvolZero.Core.Analysis.Semantic
 		{
 			argumentsCasts = [];
 
-			// TODO: проверить instanceGetting на валидность
 			var funcs = _membersFinder.FindMethod(instanceGetting.ResultTypeSpec.Type, name);
 			if (funcs == null)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB",
-					$"Метод класса {instanceGetting.ResultTypeSpec.Type.Name} с именем {name} не существует в данном контексте.", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0108",
+					$"Метод '{name}' не найден в типе '{instanceGetting.ResultTypeSpec.Type.Name}'.", pos);
 				return null;
 			}
 
@@ -217,8 +221,8 @@ namespace EvolZero.Core.Analysis.Semantic
 
 			if (funcDesc == null)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB",
-					$"У класса {instanceGetting.ResultTypeSpec.Type.Name} отсутствует перегрузка метода {name} с требуемыми аргументами.", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0109",
+					$"Не найдена подходящая перегрузка метода '{name}' типа '{instanceGetting.ResultTypeSpec.Type.Name}' с аргументами ({FormatArguments(args)}).", pos);
 			}
 
 			return funcDesc;
@@ -233,7 +237,8 @@ namespace EvolZero.Core.Analysis.Semantic
 
 			if (ctorDesc == null)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Constructor with specified arguments could not be found", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0110",
+					$"Не найден подходящий конструктор типа '{typeSpec}' с аргументами ({FormatArguments(args)}).", pos);
 			}
 
 			return ctorDesc;
@@ -261,7 +266,8 @@ namespace EvolZero.Core.Analysis.Semantic
 
 			if (res == null)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", $"The type '{typeName}' was not found", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0101",
+					$"Тип '{typeName}' не найден в текущем контексте.", pos);
 			}
 
 			return res;
@@ -276,7 +282,8 @@ namespace EvolZero.Core.Analysis.Semantic
 		{
 			if (!_membersFinder.AddUsing(nameSpace))
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "A namespace was not found", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0102",
+					$"Пространство имён '{nameSpace}' не найдено.", pos);
 			}
 		}
 
@@ -284,7 +291,8 @@ namespace EvolZero.Core.Analysis.Semantic
 		{
 			if (!instanceType.Type.Variables.TryGetValue(fieldName, out VariableDesc variable))
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "The class field does not exist", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0105",
+					$"Поле '{fieldName}' не найдено в типе '{instanceType.Type.Name}'.", pos);
 				return null;
 			}
 
@@ -295,7 +303,8 @@ namespace EvolZero.Core.Analysis.Semantic
 		{
 			if (alreadyDeclared)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "A variable with that name is already declared in this block", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0303",
+					$"Переменная с именем '{name}' уже объявлена в этом блоке.", pos);
 				return false;
 			}
 
@@ -304,17 +313,20 @@ namespace EvolZero.Core.Analysis.Semantic
 
 		public void ReportVariableNotDeclared(string name, PositionInSources pos)
 		{
-			_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", $"Переменная с именем {name} не объявлена.", pos);
+			_errorsBag.AddError(COMPILATION_LAYER, "CE0103",
+				$"Переменная '{name}' не объявлена в текущем контексте.", pos);
 		}
 
 		public void ReportVariableOrFieldNotDeclared(string name, PositionInSources pos)
 		{
-			_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", $"Переменная или поле с именем {name} не объявлена.", pos);
+			_errorsBag.AddError(COMPILATION_LAYER, "CE0104",
+				$"Переменная или поле '{name}' не объявлены в текущем контексте.", pos);
 		}
 
 		public void ReportFieldNotFound(PositionInSources pos)
 		{
-			_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "No field with that name was found", pos);
+			_errorsBag.AddError(COMPILATION_LAYER, "CE0105",
+				"Поле с указанным именем не найдено.", pos);
 		}
 
 		public void ValidateConstructorFieldInitialization(IEnumerable<(string Name, VariableDesc Field, bool IsInit)> fields, PositionInSources pos)
@@ -323,8 +335,8 @@ namespace EvolZero.Core.Analysis.Semantic
 			{
 				if (field.Declaring.IsRef && !isInit)
 				{
-					_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB",
-						$"Поле '{fieldName}' должно быть инициализировано к выходу из конструктора", pos);
+					_errorsBag.AddError(COMPILATION_LAYER, "CE0302",
+						$"Ссылочное поле '{fieldName}' должно быть инициализировано до выхода из конструктора.", pos);
 				}
 			}
 		}
@@ -333,7 +345,8 @@ namespace EvolZero.Core.Analysis.Semantic
 		{
 			if (!statement.InevitableTerminating)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Не все пути возвращают значение!", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0304",
+					"Не все пути выполнения возвращают значение.", pos);
 			}
 		}
 
@@ -344,22 +357,22 @@ namespace EvolZero.Core.Analysis.Semantic
 
 			if (!targetType.IsRef)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB",
-					"Квалификатор 'refo'/'ref' можно применять только к ссылкам", expression.Pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0401",
+					$"Квалификатор 'ref'/'refo' можно применять только к ссылочному типу, получен тип '{targetType}'.", expression.Pos);
 				return false;
 			}
 
 			if ((targetType.IsRef && !targetType.IsOwner) && !referenceExpression.IsBorrow)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB",
-					"Для заимствованной (ref) ссылки требуется квалификатор 'ref'", expression.Pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0402",
+					$"Для заимствованной ссылки (ref) требуется квалификатор 'ref', но использован 'refo' (тип '{targetType}').", expression.Pos);
 				return false;
 			}
 
 			if ((targetType.IsRef && targetType.IsOwner) && referenceExpression.IsBorrow)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB",
-					"Для владеющей (refo) ссылки требуется квалификатор 'refo'", expression.Pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0402",
+					$"Для владеющей ссылки (refo) требуется квалификатор 'refo', но использован 'ref' (тип '{targetType}').", expression.Pos);
 				return false;
 			}
 
@@ -383,7 +396,8 @@ namespace EvolZero.Core.Analysis.Semantic
 		{
 			if (objInitializer != null && !type.IsArray)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Данный тип не поддерживает инициализатор объекта!", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0503",
+					$"Инициализатор объекта не поддерживается для типа '{type}'; он допустим только для массивов.", pos);
 				return false;
 			}
 
@@ -394,8 +408,8 @@ namespace EvolZero.Core.Analysis.Semantic
 		{
 			if (type.QualifiersExists && args != null && args.Length > 0)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB",
-					"Если кваллификаторы есть, значит это не прямой вызов конструктора. Нахуя тут аргументы?", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0601",
+					$"Попытка передавать аргументы конструктора при использовании квалифицированного типа '{type}'.", pos);
 				return false;
 			}
 
@@ -406,7 +420,8 @@ namespace EvolZero.Core.Analysis.Semantic
 		{
 			if (args == null)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Схуяли аргументы null?", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0601",
+					"Некорректный вызов конструктора: отсутствует список аргументов.", pos);
 				return false;
 			}
 
@@ -421,15 +436,15 @@ namespace EvolZero.Core.Analysis.Semantic
 
 			if (!arrayType.IsArray || (arrayType.Qualifiers[0] is not ArrayQualifier arrQualifier))
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Инициализатор объекта поддерживается только массивами!", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0503",
+					$"Инициализатор массива поддерживается только для массивов, получен тип '{arrayType}'.", pos);
 				return false;
 			}
 
 			if (arrQualifier.Size != (uint)expr.Expressions.Count)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Недопустимое количество значений в " +
-					$"инициализаторе объекта! Размер массива {arrQualifier.Size}, " +
-					$"количество объектов {expr.Expressions.Count}", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0502",
+					$"Неверное количество элементов в инициализаторе массива: ожидается {arrQualifier.Size}, получено {expr.Expressions.Count}.", pos);
 				return false;
 			}
 
@@ -441,8 +456,8 @@ namespace EvolZero.Core.Analysis.Semantic
 				Expression childExpr = expr.Expressions[i];
 				if (!_typeAnalyzer.CheckTypeMatching(cellType, childExpr.ResultTypeSpec, out bool needCast))
 				{
-					_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", $"Все типы в данном инициалзиторе " +
-						$"объекта должны быть {cellType}, был передан {childExpr.ResultTypeSpec}", pos);
+					_errorsBag.AddError(COMPILATION_LAYER, "CE0201",
+						$"Несовместимый тип элемента инициализатора массива: ожидается '{cellType}', получен '{childExpr.ResultTypeSpec}'.", pos);
 					return false;
 				}
 
@@ -456,7 +471,8 @@ namespace EvolZero.Core.Analysis.Semantic
 		{
 			if (!arrayType.IsArray)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Попытка обратиться по индексатору к типу не являющемуся массивом.", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0501",
+					$"Обращение по индексу недопустимо: тип '{arrayType}' не является массивом.", pos);
 				return false;
 			}
 
@@ -477,7 +493,8 @@ namespace EvolZero.Core.Analysis.Semantic
 		{
 			if (!IsLValueTarget(expr, false))
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "The 'refo' operator can only be applied to a variable or field", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0403",
+					"Брать ссылку можно только с переменной, поля или элемента массива.", pos);
 				return false;
 			}
 
@@ -488,7 +505,8 @@ namespace EvolZero.Core.Analysis.Semantic
 		{
 			if (!IsLValueTarget(target, true))
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "The '<-' operator can only be applied to a variable or field", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0405",
+					"Оператор '<-' можно применять только к переменной, полю или элементу массива.", pos);
 				return false;
 			}
 
@@ -499,7 +517,8 @@ namespace EvolZero.Core.Analysis.Semantic
 		{
 			if (!_typeAnalyzer.CheckTypeMatching(target, value, out needCast))
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Cannot interchange a value of the specified type", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0201",
+					$"Попытка выполнить обмен значениями несовместимых типов: цель имеет тип '{target}', значение имеет тип '{value}'.", pos);
 				return false;
 			}
 
@@ -510,7 +529,8 @@ namespace EvolZero.Core.Analysis.Semantic
 		{
 			if (!_typeAnalyzer.CheckTypeMatching(target, value, out needCast))
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Cannot assign a value of the specified type", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0201",
+					$"Попытка присвоить значение типа '{value}' переменной/полю типа '{target}'.", pos);
 				return false;
 			}
 
@@ -523,7 +543,8 @@ namespace EvolZero.Core.Analysis.Semantic
 			{
 				if (!(left.ResultTypeSpec.Type.IsBaseType && right.ResultTypeSpec.Type.IsBaseType) && !unsafeMode)
 				{
-					_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Reassignment of a reference for composite type without qualifier requires an unsafe context", pos);
+					_errorsBag.AddError(COMPILATION_LAYER, "CE0404",
+						$"Переназначение ссылки на составной тип без квалификатора допускается только в unsafe-контексте (тип слева: '{left.ResultTypeSpec}', тип справа: '{right.ResultTypeSpec}').", pos);
 					return false;
 				}
 			}
@@ -537,13 +558,15 @@ namespace EvolZero.Core.Analysis.Semantic
 
 			if (toType.ArrayExists)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Casting array types is prohibited in a safe context", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0204",
+					$"В безопасном контексте запрещено приведение к массивному типу '{toType}'.", pos);
 				return false;
 			}
 
 			if (!_typeAnalyzer.SoftCheckTypeMatching(expr.ResultTypeSpec, toType))
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Implicit casting of heterogeneous types is prohibited in a safe context", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0204",
+					$"В безопасном контексте запрещено приведение несовместимых типов: '{expr.ResultTypeSpec}' к '{toType}'.", pos);
 				return false;
 			}
 
@@ -554,13 +577,15 @@ namespace EvolZero.Core.Analysis.Semantic
 		{
 			if (left.Type is FloatTypeDesc || right.Type is FloatTypeDesc)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Arithmetic operations with floating-point numbers are not supported yet", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0604",
+					$"Арифметическая операция '{operand}' с числами с плавающей точкой пока не поддерживается (типы: '{left}', '{right}').", pos);
 				return false;
 			}
 
 			if (!_typeAnalyzer.SoftCheckTypeMatching(left, right))
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", $"The operands of the '{operand}' operation must be of matching types", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0201",
+					$"Операнды арифметической операции '{operand}' должны иметь совместимые типы, получены '{left}' и '{right}'.", pos);
 				return false;
 			}
 
@@ -571,7 +596,8 @@ namespace EvolZero.Core.Analysis.Semantic
 		{
 			if (left.Type is FloatTypeDesc || right.Type is FloatTypeDesc)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Comparison of floating-point numbers is not supported yet", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0604",
+					$"Сравнение чисел с плавающей точкой пока не поддерживается (типы: '{left}', '{right}').", pos);
 				return null;
 			}
 
@@ -588,7 +614,8 @@ namespace EvolZero.Core.Analysis.Semantic
 				return true;
 			}
 
-			_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "The compared operands must be of an integer type", pos);
+			_errorsBag.AddError(COMPILATION_LAYER, "CE0201",
+				$"Операнды сравнения должны иметь совместимые целочисленные типы, получены '{left}' и '{right}'.", pos);
 			return null;
 		}
 
@@ -597,7 +624,8 @@ namespace EvolZero.Core.Analysis.Semantic
 			var boolType = TypeNameToTypeDesc("bool");
 			if (left.Type != boolType || right.Type != boolType)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "The operands of '&&' must be of type bool", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0201",
+					$"Операнды логической операции '&&' должны иметь тип 'bool', получены '{left}' и '{right}'.", pos);
 				return false;
 			}
 
@@ -611,7 +639,8 @@ namespace EvolZero.Core.Analysis.Semantic
 
 			if (left.Type != right.Type || !isValidType)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "The operands of the bit operation must be of matching integer types or bool", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0201",
+					$"Операнды битовой операции должны иметь одинаковый целочисленный тип или 'bool', получены '{left}' и '{right}'.", pos);
 				return false;
 			}
 
@@ -623,7 +652,8 @@ namespace EvolZero.Core.Analysis.Semantic
 			var boolType = TypeNameToTypeDesc("bool");
 			if (exprType.Type != boolType && exprType.Type is not IntegerTypeDesc)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "The '>=' operator requires an integer or bool operand", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0201",
+					$"Оператор побитового отрицания '~' требует операнд целочисленного типа или 'bool', получен '{exprType}'.", pos);
 				return false;
 			}
 
@@ -634,7 +664,8 @@ namespace EvolZero.Core.Analysis.Semantic
 		{
 			if (str[0] != '"' || str[str.Length - 1] != '"')
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Ivalid string", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0603",
+					"Некорректный строковый литерал.", pos);
 				return false;
 			}
 
@@ -648,8 +679,8 @@ namespace EvolZero.Core.Analysis.Semantic
 			if (!((qualifier.Length == 1 && qualifier[0] is ReferenceQualifier)
 				|| (qualifier.Length == 2 && qualifier[0] is OwnQualifier && qualifier[1] is ReferenceQualifier)))
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "REF005",
-					"Уточняющими кваллификатороми могут быть только 'own ref', 'refo' или 'ref'.", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0401",
+					"Допустимы только квалификаторы ссылки 'ref', 'refo' или 'own ref'.", pos);
 				return false;
 			}
 
@@ -658,8 +689,8 @@ namespace EvolZero.Core.Analysis.Semantic
 
 			if (!expr.ResultTypeSpec.IsRef)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "REF005",
-					"Квалификатор 'refo'/'ref' можно применять только к ссылкам", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0401",
+					$"Квалификатор 'ref'/'refo' можно применять только к ссылке, получен тип '{expr.ResultTypeSpec}'.", pos);
 				return false;
 			}
 
@@ -671,7 +702,8 @@ namespace EvolZero.Core.Analysis.Semantic
 			if (expr == null) return;
 			if (expr is IInitializableExpresion initializable && !initializable.IsInitialized)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", "Переменная не инициализирована", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0301",
+					"Использование неинициализированного значения.", pos);
 			}
 		}
 
@@ -692,12 +724,31 @@ namespace EvolZero.Core.Analysis.Semantic
 
 		public void ReportError(string message, PositionInSources pos)
 		{
-			_errorsBag.AddError(COMPILATION_LAYER, "DOLBAEB", message, pos);
+			_errorsBag.AddError(COMPILATION_LAYER, "CE0099", message, pos);
 		}
 
 		private TypeDesc TypeNameToTypeDesc(string typeName)
 		{
 			return _membersFinder.FindType(typeName);
+		}
+
+		private void ValidateBoolCondition(Expression condition, string context, PositionInSources pos)
+		{
+			if (condition.ResultTypeSpec.Type != TypeNameToTypeDesc("bool"))
+			{
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0203",
+					$"Условие в '{context}' должно иметь тип 'bool', получен тип '{condition.ResultTypeSpec}'.", pos);
+			}
+		}
+
+		private static string FormatArguments(IEnumerable<Expression> arguments)
+		{
+			return string.Join(", ", arguments.Select(x => x.ResultTypeSpec.ToString()));
+		}
+
+		private static string FormatParameters(IEnumerable<(TypeSpec Type, string Name)> parameters)
+		{
+			return string.Join(", ", parameters.Select(x => x.Type.ToString()));
 		}
 	}
 }
