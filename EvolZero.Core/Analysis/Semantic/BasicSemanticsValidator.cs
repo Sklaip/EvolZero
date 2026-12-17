@@ -12,9 +12,18 @@ namespace EvolZero.Core.Analysis.Semantic
 		private readonly TypeAnalyzer _typeAnalyzer;
 		private readonly ErrorsBag _errorsBag;
 
+		public TypeDesc VoidType => _membersFinder.VoidType;
+		public TypeDesc BoolType => _membersFinder.BoolType;
+		public TypeDesc ByteType => _membersFinder.ByteType;
+		public TypeDesc SByteType => _membersFinder.SByteType;
+		public TypeDesc ShortType => _membersFinder.ShortType;
+		public TypeDesc UShortType => _membersFinder.UShortType;
 		public TypeDesc IntType => _membersFinder.IntType;
+		public TypeDesc UIntType => _membersFinder.UIntType;
 		public TypeDesc LongType => _membersFinder.LongType;
 		public TypeDesc ULongType => _membersFinder.ULongType;
+		public TypeDesc FloatType => _membersFinder.FloatType;
+		public TypeDesc DoubleType => _membersFinder.DoubleType;
 
 		public BasicSemanticsValidator(MembersFinder membersFinder, TypeAnalyzer typeAnalyzer, ErrorsBag errorsBag)
 		{
@@ -725,12 +734,20 @@ namespace EvolZero.Core.Analysis.Semantic
 
 		public bool IsSignedInteger(TypeSpec typeSpec)
 		{
-			return typeSpec.Type.Name is "sbyte" or "short" or "int" or "long";
+			var t = typeSpec.Type;
+			return ReferenceEquals(t, SByteType) || ReferenceEquals(t, ShortType) || ReferenceEquals(t, IntType) || ReferenceEquals(t, LongType);
 		}
 
 		public bool IsUnsignedInteger(TypeSpec typeSpec)
 		{
-			return typeSpec.Type.Name is "byte" or "ushort" or "uint" or "ulong";
+			var t = typeSpec.Type;
+			return ReferenceEquals(t, ByteType) || ReferenceEquals(t, UShortType) || ReferenceEquals(t, UIntType) || ReferenceEquals(t, ULongType);
+		}
+
+		public bool IsSmallInteger(TypeSpec typeSpec)
+		{
+			var t = typeSpec.Type;
+			return ReferenceEquals(t, ByteType) || ReferenceEquals(t, SByteType) || ReferenceEquals(t, ShortType) || ReferenceEquals(t, UShortType);
 		}
 
 		private bool CanApplyNumericBinaryOperation(TypeSpec left, TypeSpec right)
@@ -747,13 +764,38 @@ namespace EvolZero.Core.Analysis.Semantic
 			return TryGetCommonIntegerType(left, right, out _);
 		}
 
-		private bool CanImplicitlyConvertIntegerToFloat(TypeSpec intType, TypeSpec floatType)
+		public bool CanImplicitlyConvertIntegerToFloat(TypeSpec intType, TypeSpec floatType)
 		{
-			string i = intType.Type.Name;
-			string f = floatType.Type.Name == "double" ? "double" : "float";
-			if (f == "double")
-				return i is "byte" or "sbyte" or "short" or "ushort" or "int" or "uint";
-			return i is "byte" or "sbyte" or "short" or "ushort";
+			var i = intType.Type;
+			var f = floatType.Type;
+			if (ReferenceEquals(f, DoubleType))
+				return ReferenceEquals(i, ByteType) || ReferenceEquals(i, SByteType) || ReferenceEquals(i, ShortType)
+					|| ReferenceEquals(i, UShortType) || ReferenceEquals(i, IntType) || ReferenceEquals(i, UIntType);
+			if (ReferenceEquals(f, FloatType))
+				return ReferenceEquals(i, ByteType) || ReferenceEquals(i, SByteType) || ReferenceEquals(i, ShortType) || ReferenceEquals(i, UShortType);
+			return false;
+		}
+
+		public TypeSpec GetCommonNumericType(TypeSpec left, TypeSpec right)
+		{
+			if (left.Type is FloatTypeDesc || right.Type is FloatTypeDesc)
+			{
+				if (left.Type is IntegerTypeDesc && !CanImplicitlyConvertIntegerToFloat(left, right))
+					return left;
+				if (right.Type is IntegerTypeDesc && !CanImplicitlyConvertIntegerToFloat(right, left))
+					return left;
+
+				if (ReferenceEquals(left.Type, DoubleType) || ReferenceEquals(right.Type, DoubleType))
+					return new TypeSpec(DoubleType);
+				return new TypeSpec(FloatType);
+			}
+
+			if (left.Equals(right))
+				return IsSmallInteger(left) ? new TypeSpec(IntType) : left;
+
+			if (TryGetCommonIntegerType(left, right, out var common))
+				return common;
+			return left;
 		}
 
 		private TypeSpec GetCommonIntegerType(TypeSpec left, TypeSpec right)
@@ -764,29 +806,37 @@ namespace EvolZero.Core.Analysis.Semantic
 
 		private bool TryGetCommonIntegerType(TypeSpec left, TypeSpec right, out TypeSpec common)
 		{
-			string l = left.Type.Name;
-			string r = right.Type.Name;
+			var l = left.Type;
+			var r = right.Type;
 
-			if (l == "ulong" || r == "ulong")
+			if (ReferenceEquals(l, ULongType) || ReferenceEquals(r, ULongType))
 			{
-				if (l == "ulong" && r == "ulong") { common = left; return true; }
-				// ulong смешивается только с беззнаковыми типами.
-				string other = l == "ulong" ? r : l;
-				if (other is "byte" or "ushort" or "uint") { common = new TypeSpec(_membersFinder.FindType("ulong")); return true; }
+				if (ReferenceEquals(l, ULongType) && ReferenceEquals(r, ULongType)) { common = left; return true; }
+				var other = ReferenceEquals(l, ULongType) ? r : l;
+				if (ReferenceEquals(other, ByteType) || ReferenceEquals(other, UShortType) || ReferenceEquals(other, UIntType))
+				{
+					common = new TypeSpec(ULongType);
+					return true;
+				}
 				common = left;
 				return false;
 			}
 
-			if (l == "long" || r == "long") { common = new TypeSpec(_membersFinder.FindType("long")); return true; }
+			if (ReferenceEquals(l, LongType) || ReferenceEquals(r, LongType)) { common = new TypeSpec(LongType); return true; }
 
-			if (l == "uint" || r == "uint")
+			if (ReferenceEquals(l, UIntType) || ReferenceEquals(r, UIntType))
 			{
-				string other = l == "uint" ? r : l;
-				if (other is "sbyte" or "short" or "int") { common = new TypeSpec(_membersFinder.FindType("long")); return true; }
-				common = new TypeSpec(_membersFinder.FindType("uint")); return true;
+				var other = ReferenceEquals(l, UIntType) ? r : l;
+				if (ReferenceEquals(other, SByteType) || ReferenceEquals(other, ShortType) || ReferenceEquals(other, IntType))
+				{
+					common = new TypeSpec(LongType);
+					return true;
+				}
+				common = new TypeSpec(UIntType);
+				return true;
 			}
 
-			common = new TypeSpec(_membersFinder.FindType("int"));
+			common = new TypeSpec(IntType);
 			return true;
 		}
 

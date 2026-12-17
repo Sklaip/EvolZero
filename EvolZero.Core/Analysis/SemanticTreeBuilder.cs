@@ -100,7 +100,7 @@ namespace EvolZero.Core.Analysis
 
 			if (methodDesc == null)
 			{
-				var funcStub = new FuncDesc(new TypeSpec(_semanticsValidator.GetType("void")), "", [], false, AccessModifier.Public, []);
+				var funcStub = new FuncDesc(new TypeSpec(_semanticsValidator.VoidType), "", [], false, AccessModifier.Public, []);
 				var stubStm = new FunctionStatement(funcStub, [], CurrentPosition);
 				_blocks.Push(new CodeBlock(stubStm, [], [], [], stubStm, currentClass));
 				return;
@@ -172,13 +172,13 @@ namespace EvolZero.Core.Analysis
 			ConstructorDesc? ctorDesc = _semanticsValidator.LoadConstructorDesc(currentClass, parameters, CurrentPosition);
 			if (ctorDesc == null)
 			{
-				var stubStm = new ConstructorStatement(null!, [], new TypeSpec(_semanticsValidator.GetType("void")), CurrentPosition);
+				var stubStm = new ConstructorStatement(null!, [], new TypeSpec(_semanticsValidator.VoidType), CurrentPosition);
 				_blocks.Push(new CodeBlock(stubStm, [], [], [], stubStm, currentClass));
 				return;
 			}
 
 			var childs = new List<ILogicModel>();
-			var statement = new ConstructorStatement(ctorDesc, childs, new TypeSpec(_semanticsValidator.GetType("void")), CurrentPosition);
+			var statement = new ConstructorStatement(ctorDesc, childs, new TypeSpec(_semanticsValidator.VoidType), CurrentPosition);
 
 			block.StatementChilds.Add(statement);
 
@@ -202,13 +202,13 @@ namespace EvolZero.Core.Analysis
 			DestructorDesc? dtorDesc = _semanticsValidator.LoadDestructorDesc(currentClass, CurrentPosition);
 			if (dtorDesc == null)
 			{
-				var stubStm = new DestructorStatement(null!, [], new TypeSpec(_semanticsValidator.GetType("void")), CurrentPosition);
+				var stubStm = new DestructorStatement(null!, [], new TypeSpec(_semanticsValidator.VoidType), CurrentPosition);
 				_blocks.Push(new CodeBlock(stubStm, [], [], [], stubStm, currentClass));
 				return;
 			}
 
 			var childs = new List<ILogicModel>();
-			var statement = new DestructorStatement(dtorDesc, childs, new TypeSpec(_semanticsValidator.GetType("void")), CurrentPosition);
+			var statement = new DestructorStatement(dtorDesc, childs, new TypeSpec(_semanticsValidator.VoidType), CurrentPosition);
 
 			block.StatementChilds.Add(statement);
 
@@ -338,7 +338,7 @@ namespace EvolZero.Core.Analysis
 
 			if (statement is IFunctionalBlockStatement fnStatement)
 			{
-				var voidType = _semanticsValidator.GetType("void");
+				var voidType = _semanticsValidator.VoidType;
 				if (fnStatement.ReturnType.Type == voidType)
 				{
 					block.StatementChilds.Add(new ReturnStatement(new SimpleTypeExpression(new TypeSpec(voidType), CurrentPosition), CurrentPosition));
@@ -731,7 +731,7 @@ namespace EvolZero.Core.Analysis
 			var leftAccessor = AutoDereferenceIfPointer(left);
 			var rightAccessor = AutoDereferenceIfPointer(right);
 
-			var boolTypeSpec = new TypeSpec(_semanticsValidator.GetType("bool"));
+			var boolTypeSpec = new TypeSpec(_semanticsValidator.BoolType);
 
 			bool? isSigned = _semanticsValidator.ClassifyComparison(
 				leftAccessor.ResultTypeSpec, rightAccessor.ResultTypeSpec, CurrentPosition);
@@ -761,7 +761,7 @@ namespace EvolZero.Core.Analysis
 				return new StubForErrorExpression(CurrentPosition);
 			}
 
-			var boolType = _semanticsValidator.GetType("bool");
+			var boolType = _semanticsValidator.BoolType;
 
 			var leftAccessor = AutoDereferenceIfPointer(left);
 			var rightAccessor = AutoDereferenceIfPointer(right);
@@ -771,7 +771,7 @@ namespace EvolZero.Core.Analysis
 
 		//public Expr LogicalOr(Expr left, Expr right)
 		//{
-		//	var boolType = _membersFinder.FindType("bool");
+		//	var boolType = _semanticsValidator.BoolType;
 		//	if (left.Declaring.Type != boolType || right.Declaring.Type != boolType)
 		//		throw new NotImplementedException();
 
@@ -837,22 +837,22 @@ namespace EvolZero.Core.Analysis
 
 		public Expression CreateShort(BigInteger num)
 		{
-			return new NumConstExpression(new TypeSpec(_semanticsValidator.GetType("short")), BaseTypes.Short, num, CurrentPosition);
+			return new NumConstExpression(new TypeSpec(_semanticsValidator.ShortType), BaseTypes.Short, num, CurrentPosition);
 		}
 
 		public Expression CreateByte(BigInteger num)
 		{
-			return new NumConstExpression(new TypeSpec(_semanticsValidator.GetType("byte")), BaseTypes.Byte, num, CurrentPosition);
+			return new NumConstExpression(new TypeSpec(_semanticsValidator.ByteType), BaseTypes.Byte, num, CurrentPosition);
 		}
 
 		public Expression CreateDouble(double num)
 		{
-			return new FloatConstExpression(new TypeSpec(_semanticsValidator.GetType("double")), BaseTypes.Double, num, CurrentPosition);
+			return new FloatConstExpression(new TypeSpec(_semanticsValidator.DoubleType), BaseTypes.Double, num, CurrentPosition);
 		}
 
 		public Expression CreateFloat(double num)
 		{
-			return new FloatConstExpression(new TypeSpec(_semanticsValidator.GetType("float")), BaseTypes.Float, num, CurrentPosition);
+			return new FloatConstExpression(new TypeSpec(_semanticsValidator.FloatType), BaseTypes.Float, num, CurrentPosition);
 		}
 
 		public Expression CreateString(string str)
@@ -863,7 +863,7 @@ namespace EvolZero.Core.Analysis
 			}
 
 			byte[] strBytes = Encoding.UTF8.GetBytes($"{str.Replace(@"\n", Environment.NewLine)[1..^1]}\0");
-			return new GlobalArrayExpression(strBytes, new TypeSpec(_semanticsValidator.GetType("byte"),
+			return new GlobalArrayExpression(strBytes, new TypeSpec(_semanticsValidator.ByteType,
 				[Qualifier.Reference, new ArrayQualifier((ulong)strBytes.LongLength)]), CurrentPosition);
 		}
 
@@ -1166,75 +1166,7 @@ namespace EvolZero.Core.Analysis
 
 		private TypeSpec GetCommonNumericType(TypeSpec first, TypeSpec second)
 		{
-			if (first.Type is FloatTypeDesc || second.Type is FloatTypeDesc)
-			{
-				// Неявное приведение big-int -> float/double запрещено (потеря точности).
-				if (first.Type is IntegerTypeDesc && !CanImplicitlyConvertIntegerToFloat(first, second))
-					return first;
-				if (second.Type is IntegerTypeDesc && !CanImplicitlyConvertIntegerToFloat(second, first))
-					return first;
-
-				if (first.Type.Name == "double" || second.Type.Name == "double")
-					return new TypeSpec(_semanticsValidator.GetType("double"));
-				return new TypeSpec(_semanticsValidator.GetType("float"));
-			}
-
-			if (first.Equals(second))
-				return PromoteSmallInteger(first);
-
-			string l = first.Type.Name;
-			string r = second.Type.Name;
-
-			if (l == "ulong" || r == "ulong")
-			{
-				if (l == "ulong" && r == "ulong") return first;
-				string other = l == "ulong" ? r : l;
-				if (other is "byte" or "ushort" or "uint") return new TypeSpec(_semanticsValidator.GetType("ulong"));
-				return first; // несовместимо, валидатор отклонит
-			}
-
-			if (l == "long" || r == "long") return new TypeSpec(_semanticsValidator.GetType("long"));
-
-			if (l == "uint" || r == "uint")
-			{
-				string other = l == "uint" ? r : l;
-				if (other is "sbyte" or "short" or "int") return new TypeSpec(_semanticsValidator.GetType("long"));
-				return new TypeSpec(_semanticsValidator.GetType("uint"));
-			}
-
-			return new TypeSpec(_semanticsValidator.GetType("int"));
-		}
-
-		private bool CanImplicitlyConvertIntegerToFloat(TypeSpec intType, TypeSpec floatType)
-		{
-			string i = intType.Type.Name;
-			string f = floatType.Type.Name == "double" ? "double" : "float";
-			if (f == "double")
-				return i is "byte" or "sbyte" or "short" or "ushort" or "int" or "uint";
-			return i is "byte" or "sbyte" or "short" or "ushort";
-		}
-
-		private static int IntegerRank(TypeSpec type)
-		{
-			return type.Type.Name switch
-			{
-				"byte" => 1,
-				"sbyte" => 1,
-				"short" => 2,
-				"ushort" => 2,
-				"int" => 3,
-				"uint" => 3,
-				"long" => 4,
-				"ulong" => 4,
-				_ => 0
-			};
-		}
-
-		private TypeSpec PromoteSmallInteger(TypeSpec type)
-		{
-			if (type.Type.Name is "byte" or "sbyte" or "short" or "ushort")
-				return new TypeSpec(_semanticsValidator.GetType("int"));
-			return type;
+			return _semanticsValidator.GetCommonNumericType(first, second);
 		}
 
 		private bool CheckStubForError(params Expression[] expressions)

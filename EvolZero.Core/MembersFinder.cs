@@ -9,31 +9,43 @@ namespace EvolZero.Core
 		private HashSet<string> _usings = [];
 		private TypeDesc? _currentClass = null;
 
+		public TypeDesc VoidType { get; }
+		public TypeDesc BoolType { get; }
+		public TypeDesc ByteType { get; }
+		public TypeDesc SByteType { get; }
+		public TypeDesc ShortType { get; }
+		public TypeDesc UShortType { get; }
 		public TypeDesc IntType { get; }
-		public TypeDesc LongType { get; }
 		public TypeDesc UIntType { get; }
+		public TypeDesc LongType { get; }
 		public TypeDesc ULongType { get; }
+		public TypeDesc FloatType { get; }
+		public TypeDesc DoubleType { get; }
 
 		public MembersFinder(MembersTable membersTable)
 		{
 			_membersTable = membersTable;
 
-			if (!_membersTable.Types.TryGetValue("int", out TypeDesc? intType))
+			VoidType = GetRequiredType("void");
+			BoolType = GetRequiredType("bool");
+			ByteType = GetRequiredType("byte");
+			SByteType = GetRequiredType("sbyte");
+			ShortType = GetRequiredType("short");
+			UShortType = GetRequiredType("ushort");
+			IntType = GetRequiredType("int");
+			UIntType = GetRequiredType("uint");
+			LongType = GetRequiredType("long");
+			ULongType = GetRequiredType("ulong");
+			FloatType = GetRequiredType("float");
+			DoubleType = GetRequiredType("double");
+		}
+
+		private TypeDesc GetRequiredType(string name)
+		{
+			if (!_membersTable.Types.TryGetValue(name, out TypeDesc? type))
 				throw new NotImplementedException();
 
-			if (!_membersTable.Types.TryGetValue("long", out TypeDesc? longType))
-				throw new NotImplementedException();
-
-			if (!_membersTable.Types.TryGetValue("uint", out TypeDesc? uintType))
-				throw new NotImplementedException();
-
-			if (!_membersTable.Types.TryGetValue("ulong", out TypeDesc? ulongType))
-				throw new NotImplementedException();
-
-			IntType = intType;
-			LongType = longType;
-			UIntType = uintType;
-			ULongType = ulongType;
+			return type;
 		}
 
 		public void AddNamespace(string nameSpace)
