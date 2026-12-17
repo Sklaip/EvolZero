@@ -179,10 +179,11 @@ namespace EvolZero.Parsing
 					}
 
 					bool infArgs = func.modifiers.Contains("infargs"); // TODO: енумом модификаторы сделать что ли, или флагами
+					bool isUnsafe = func.modifiers.Contains("unsafe");
 					var resutlTypeSpec = new TypeSpec(returnType, returnTypeQualifers);
 
 					var funcDesc = new MethodDesc(resutlTypeSpec, func.Name, arguments.ToArray(), infArgs, func.Access,
-						func.Lifetimes?.ToArray() ?? [], currentClass);
+						func.Lifetimes?.ToArray() ?? [], currentClass, isUnsafe);
 					funcList.Add(funcDesc);
 				}
 
@@ -232,10 +233,11 @@ namespace EvolZero.Parsing
 					}
 
 					bool infArgs = func.modifiers.Contains("infargs"); // TODO: енумом модификаторы сделать что ли, или флагами
+					bool isUnsafe = func.modifiers.Contains("unsafe");
 					var resutlTypeSpec = new TypeSpec(returnType, returnTypeQualifers);
 
 					var funcDesc = new FuncDesc(resutlTypeSpec, func.Name, arguments.ToArray(), infArgs, func.Access,
-						func.Lifetimes?.ToArray() ?? []);
+						func.Lifetimes?.ToArray() ?? [], isUnsafe);
 					funcList.Add(funcDesc);
 				}
 

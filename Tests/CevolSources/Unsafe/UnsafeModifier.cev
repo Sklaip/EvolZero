@@ -1,0 +1,50 @@
+namespace Program;
+
+extern infargs int printf(ref byte ptr);
+
+unsafe int unsafeInc(int value)
+{
+	return value + 1;
+}
+
+class UnsafeHolder
+{
+	public int Value;
+
+	public ctor(int value)
+	{
+		Value = value;
+	}
+
+	public unsafe int addUnsafe(int value)
+	{
+		return Value + unsafeInc(value);
+	}
+}
+
+unsafe int unsafeChain(int value)
+{
+	return unsafeInc(value) + unsafeInc(value);
+}
+
+int main()
+{
+	int a = 0;
+	unsafe
+	{
+		a = unsafeInc(1);
+		if (a == 2)
+		{
+			a = unsafeChain(a);
+		}
+	}
+
+	refo UnsafeHolder holder = new UnsafeHolder(10);
+	unsafe
+	{
+		a = a + holder.addUnsafe(5);
+	}
+
+	printf(ref "%d\n", a);
+	return 0;
+}

@@ -74,9 +74,19 @@ namespace EvolZero.Parsing
 				Visit(funcDecl);
 			}
 
+			foreach (var funcDecl in context.abstractFunctionDecl())
+			{
+				Visit(funcDecl);
+			}
+
 			foreach (var funcDecl in context.constructorDecl())
 			{
 				Visit(funcDecl);
+			}
+
+			foreach (var dtorDecl in context.desctructorDecl())
+			{
+				Visit(dtorDecl);
 			}
 
 			List<string> genericsParams = new();
@@ -105,6 +115,8 @@ namespace EvolZero.Parsing
 
 		public override object? VisitFieldDecl([NotNull] CEvolParser.FieldDeclContext context)
 		{
+			ValidateNoUnsafeModifier(context.extraModifier(), "поля");
+
 			var fieldName = context.IDENTIFIER().ToString();
 			if (fieldName == null || _currentClassVariables.ContainsKey(fieldName))
 				throw new NotImplementedException();
@@ -144,12 +156,14 @@ namespace EvolZero.Parsing
 				funcsList[funcName] = functions;
 			}
 
+			string[] modifiers = context.extraModifier()?.Select(x => x?.GetText() ?? "").ToArray() ?? [];
+
 			var lifetimesContext = context.lifetimesDecl();
 			bool isMethod = _currentClassFunctions != null;
 			bool isVoid = typeSpec.TypeName == "void" && typeSpec.Qualifiers.Length == 0;
 			List<LifetimeDecl>? lifetimes = ParseAndValidateLifetimes(lifetimesContext, parameters, allowThis: isMethod, allowReturn: !isVoid);
 
-			functions.Add(new FuncSignature(funcName, typeSpec, parameters, [], access, lifetimes, GetPosition(context)));
+			functions.Add(new FuncSignature(funcName, typeSpec, parameters, modifiers, access, lifetimes, GetPosition(context)));
 
 			return null;
 		}
@@ -199,6 +213,8 @@ namespace EvolZero.Parsing
 				parameters = ParseParams(prms);
 			}
 
+			ValidateNoUnsafeModifier(context.extraModifier(), "конструктора");
+
 			if (_currentClassConstructors == null) throw new NotImplementedException();
 
 			AccessModifier access = ParsingCommon.ParseAccessModifier(context.accessModifier(), isClassMember: true);
@@ -212,6 +228,8 @@ namespace EvolZero.Parsing
 
 		public override object? VisitDesctructorDecl([NotNull] DesctructorDeclContext context)
 		{
+			ValidateNoUnsafeModifier(context.extraModifier(), "деструктора");
+
 			if (_currentClassDestructors == null) throw new NotImplementedException();
 
 			AccessModifier access = ParsingCommon.ParseAccessModifier(context.accessModifier(), isClassMember: true);
@@ -357,6 +375,19 @@ namespace EvolZero.Parsing
 			var qualifiers = ParsingCommon.ParseQualifiers(context);
 
 			return new TypeDeclaring(typeName, qualifiers.ToArray(), []);
+		}
+
+		private void ValidateNoUnsafeModifier(CEvolParser.ExtraModifierContext[]? modifiers, string declarationName)
+		{
+			if (modifiers == null) return;
+
+			foreach (var modifier in modifiers)
+			{
+				if (modifier.GetText() != "unsafe") continue;
+
+				_errorsBag.AddError("Semantic", "M010",
+					$"Модификатор 'unsafe' недопустим для {declarationName}.", GetPosition(modifier));
+			}
 		}
 
 		private PositionInSources GetPosition(ParserRuleContext context)

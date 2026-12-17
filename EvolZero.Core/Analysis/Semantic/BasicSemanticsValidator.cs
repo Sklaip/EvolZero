@@ -237,6 +237,15 @@ namespace EvolZero.Core.Analysis.Semantic
 			return funcDesc;
 		}
 
+		public bool ValidateUnsafeCall(IFunctionalBlockDesc desc, bool unsafeMode, PositionInSources pos)
+		{
+			if (!desc.IsUnsafe || unsafeMode) return true;
+
+			_errorsBag.AddError(COMPILATION_LAYER, "CE0112",
+				$"Вызов функции/метода '{desc.Name}' с модификатором 'unsafe' допустим только в unsafe-блоке.", pos);
+			return false;
+		}
+
 		public ConstructorDesc? LoadConstructorDescToCall(TypeSpec typeSpec, Expression[] args, out TypeSpec?[] argumentsCasts, PositionInSources pos)
 		{
 			ConstructorDesc? ctorDesc = null;

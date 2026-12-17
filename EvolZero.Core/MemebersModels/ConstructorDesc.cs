@@ -12,6 +12,8 @@ namespace EvolZero.Core.MemebersModels
 
 		public bool IsInfArgs => false;
 
+		public bool IsUnsafe => false;
+
 		public TypeSpec ReturnType => _voidType;
 
 		public TypeSpec? ImplicitArgument { get; private set; }

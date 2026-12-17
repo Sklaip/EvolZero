@@ -12,8 +12,8 @@ usingDecl : USING IDENTIFIER SEMICOLON ;
 // Модификаторы доступа: public, private (опционально)
 accessModifier : PUBLIC | PRIVATE ;
 
-// Дополнительные модификаторы: static, readonly (в любом количестве и порядке)
-extraModifier : STATIC | READONLY | EXTERN | INFARGS;
+// Дополнительные модификаторы: static, readonly, unsafe (в любом количестве и порядке)
+extraModifier : STATIC | READONLY | EXTERN | INFARGS | UNSAFE;
 qualifier : REFO | REF | arraySpec | OWN;
 
 // --- Типы данных ---

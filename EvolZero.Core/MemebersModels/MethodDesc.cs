@@ -8,6 +8,8 @@
 
 		public bool IsInfArgs { get; private set; }
 
+		public bool IsUnsafe { get; private set; }
+
 		public TypeSpec ReturnType { get; private set; }
 
 		public TypeSpec? ImplicitArgument { get; private set; }
@@ -16,7 +18,7 @@
 		public readonly LifetimeDecl[] Lifetimes;
 
 		public MethodDesc(TypeSpec returnType, string name, Argument[] arguments, bool isInfArgs,
-			AccessModifier access, LifetimeDecl[] lifetimes, TypeDesc declaringType)
+			AccessModifier access, LifetimeDecl[] lifetimes, TypeDesc declaringType, bool isUnsafe = false)
 		{
 			ReturnType = returnType;
 			Name = name;
@@ -25,6 +27,7 @@
 			Access = access;
 			Lifetimes = lifetimes;
 			ImplicitArgument = new TypeSpec(declaringType, [Qualifier.Reference]);
+			IsUnsafe = isUnsafe;
 		}
 	}
 }

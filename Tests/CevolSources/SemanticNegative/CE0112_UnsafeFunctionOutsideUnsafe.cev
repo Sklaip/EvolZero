@@ -1,0 +1,12 @@
+namespace Program;
+
+unsafe int unsafeInc(int value)
+{
+	return value + 1;
+}
+
+int main()
+{
+	int a = unsafeInc(1);
+	return 0;
+}

@@ -1,0 +1,11 @@
+namespace Program;
+
+class Holder
+{
+	public unsafe int Value;
+}
+
+int main()
+{
+	return 0;
+}

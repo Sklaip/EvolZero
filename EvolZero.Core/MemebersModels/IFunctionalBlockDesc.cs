@@ -10,6 +10,7 @@ namespace EvolZero.Core.MemebersModels
 		Argument[] Arguments { get; }
 		TypeSpec? ImplicitArgument { get; }
 		bool IsInfArgs { get; }
+		bool IsUnsafe { get; }
 		TypeSpec ReturnType { get; }
 	}
 }

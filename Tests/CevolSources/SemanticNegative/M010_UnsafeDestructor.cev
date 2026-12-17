@@ -1,0 +1,13 @@
+namespace Program;
+
+class Holder
+{
+	public unsafe dtor()
+	{
+	}
+}
+
+int main()
+{
+	return 0;
+}

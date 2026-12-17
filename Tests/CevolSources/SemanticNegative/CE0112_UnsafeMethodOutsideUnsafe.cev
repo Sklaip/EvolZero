@@ -1,0 +1,16 @@
+namespace Program;
+
+class UnsafeHolder
+{
+	public unsafe int addUnsafe(int value)
+	{
+		return value + 1;
+	}
+}
+
+int main()
+{
+	refo UnsafeHolder holder = new UnsafeHolder();
+	int a = holder.addUnsafe(1);
+	return 0;
+}

@@ -108,6 +108,7 @@ namespace EvolZero.Core.Analysis
 
 			var childs = new List<ILogicModel>();
 			var statement = new MethodStatement(methodDesc, childs, CurrentPosition);
+			bool isUnsafe = methodDesc.IsUnsafe;
 
 			block.StatementChilds.Add(statement);
 
@@ -120,7 +121,7 @@ namespace EvolZero.Core.Analysis
 
 			var classFields = currentClass.TypeDesc.Variables.Values.Select(x => (x.Name, new Field(x, true))).ToDictionary();
 
-			_blocks.Push(new CodeBlock(statement, childs, variables, classFields, statement, currentClass));
+			_blocks.Push(new CodeBlock(statement, childs, variables, classFields, statement, currentClass, isUnsafe));
 		}
 
 		private void EnterToSingleFunction(CodeBlock block, string funcName, List<(TypeSpec Type, string Name)> parameters)
@@ -136,6 +137,7 @@ namespace EvolZero.Core.Analysis
 
 			var childs = new List<ILogicModel>();
 			var statement = new FunctionStatement(funcDesc, childs, CurrentPosition);
+			bool isUnsafe = funcDesc.IsUnsafe;
 
 			block.StatementChilds.Add(statement);
 
@@ -146,7 +148,7 @@ namespace EvolZero.Core.Analysis
 				variables[param.Name] = new(param.Type, true);
 			}
 
-			_blocks.Push(new CodeBlock(statement, childs, variables, null, statement, null));
+			_blocks.Push(new CodeBlock(statement, childs, variables, null, statement, null, isUnsafe));
 		}
 
 		public void EnterToFunction(string funcName, List<(TypeSpec Type, string Name)> parameters)
@@ -233,7 +235,7 @@ namespace EvolZero.Core.Analysis
 			var variables = new Dictionary<string, Var>(block.Variables);
 			var classFields = (block.CurrentClassFields != null) ? new Dictionary<string, Field>(block.CurrentClassFields) : null;
 
-			_blocks.Push(new CodeBlock(statement, childs, variables, classFields, currentFunction, currentClass));
+			_blocks.Push(new CodeBlock(statement, childs, variables, classFields, currentFunction, currentClass, block.IsUnsafe));
 
 			if (CheckStubForError(condition)) return;
 
@@ -257,7 +259,7 @@ namespace EvolZero.Core.Analysis
 			var variables = new Dictionary<string, Var>(block.Variables);
 			var classFields = (block.CurrentClassFields != null) ? new Dictionary<string, Field>(block.CurrentClassFields) : null;
 
-			_blocks.Push(new CodeBlock(statement, childs, variables, classFields, currentFunction, currentClass));
+			_blocks.Push(new CodeBlock(statement, childs, variables, classFields, currentFunction, currentClass, block.IsUnsafe));
 
 			if (CheckStubForError(condition)) return;			
 		}
@@ -281,7 +283,7 @@ namespace EvolZero.Core.Analysis
 			var variables = new Dictionary<string, Var>(block.Variables);
 			var classFields = (block.CurrentClassFields != null) ? new Dictionary<string, Field>(block.CurrentClassFields) : null;
 
-			_blocks.Push(new CodeBlock(statement, childs, variables, classFields, currentFunction, currentClass));
+			_blocks.Push(new CodeBlock(statement, childs, variables, classFields, currentFunction, currentClass, block.IsUnsafe));
 		}
 
 		public void EnterToWhileBlock(Expression condition)
@@ -300,7 +302,7 @@ namespace EvolZero.Core.Analysis
 			var variables = new Dictionary<string, Var>(block.Variables);
 			var classFields = (block.CurrentClassFields != null) ? new Dictionary<string, Field>(block.CurrentClassFields) : null;
 
-			_blocks.Push(new CodeBlock(statement, childs, variables, classFields, currentFunction, currentClass));
+			_blocks.Push(new CodeBlock(statement, childs, variables, classFields, currentFunction, currentClass, block.IsUnsafe));
 
 			if (CheckStubForError(condition)) return;
 
@@ -401,6 +403,10 @@ namespace EvolZero.Core.Analysis
 				return CallClassMethod(name, thisGetting, args);
 			}
 
+			var unsafeMode = block.IsUnsafe;
+			if (!_semanticsValidator.ValidateUnsafeCall(funcDesc, unsafeMode, CurrentPosition))
+				return new StubForErrorExpression(CurrentPosition);
+
 			if (!_semanticsValidator.ValidateReferenceQualifiers(arguments, funcDesc.Arguments))
 				return new StubForErrorExpression(CurrentPosition);
 
@@ -428,6 +434,10 @@ namespace EvolZero.Core.Analysis
 			{
 				return new StubForErrorExpression(CurrentPosition);
 			}
+
+			var unsafeMode = _blocks.Peek().IsUnsafe;
+			if (!_semanticsValidator.ValidateUnsafeCall(methodDesc, unsafeMode, CurrentPosition))
+				return new StubForErrorExpression(CurrentPosition);
 
 			if (!_semanticsValidator.ValidateReferenceQualifiers(arguments, methodDesc.Arguments))
 				return new StubForErrorExpression(CurrentPosition);

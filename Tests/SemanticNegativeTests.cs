@@ -160,5 +160,40 @@ public sealed class SemanticNegativeTests : IDisposable
 			_compiler, "SemanticNegative", "CE0301_AssignDoubleToFloat.cev", new ExpectedDiagnostic("CE0201", 6));
 	}
 
+	[Fact]
+	public void UnsafeFunctionCallOutsideUnsafe_FailsWithCE0112()
+	{
+		TestAssertions.AssertCompilationFails(
+			_compiler, "SemanticNegative", "CE0112_UnsafeFunctionOutsideUnsafe.cev", new ExpectedDiagnostic("CE0112", 10));
+	}
+
+	[Fact]
+	public void UnsafeMethodCallOutsideUnsafe_FailsWithCE0112()
+	{
+		TestAssertions.AssertCompilationFails(
+			_compiler, "SemanticNegative", "CE0112_UnsafeMethodOutsideUnsafe.cev", new ExpectedDiagnostic("CE0112", 14));
+	}
+
+	[Fact]
+	public void UnsafeField_FailsWithM010()
+	{
+		TestAssertions.AssertCompilationFails(
+			_compiler, "SemanticNegative", "M010_UnsafeField.cev", new ExpectedDiagnostic("M010", 5));
+	}
+
+	[Fact]
+	public void UnsafeConstructor_FailsWithM010()
+	{
+		TestAssertions.AssertCompilationFails(
+			_compiler, "SemanticNegative", "M010_UnsafeConstructor.cev", new ExpectedDiagnostic("M010", 5));
+	}
+
+	[Fact]
+	public void UnsafeDestructor_FailsWithM010()
+	{
+		TestAssertions.AssertCompilationFails(
+			_compiler, "SemanticNegative", "M010_UnsafeDestructor.cev", new ExpectedDiagnostic("M010", 5));
+	}
+
 	public void Dispose() => _compiler.Dispose();
 }
