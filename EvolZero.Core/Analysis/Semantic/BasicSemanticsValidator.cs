@@ -242,7 +242,7 @@ namespace EvolZero.Core.Analysis.Semantic
 			if (!desc.IsUnsafe || unsafeMode) return true;
 
 			_errorsBag.AddError(COMPILATION_LAYER, "CE0112",
-				$"Вызов функции/метода '{desc.Name}' с модификатором 'unsafe' допустим только в unsafe-блоке.", pos);
+				$"Вызов '{desc.Name}' с модификатором 'unsafe' допустим только в unsafe-блоке.", pos);
 			return false;
 		}
 

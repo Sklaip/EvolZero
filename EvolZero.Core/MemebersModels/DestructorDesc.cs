@@ -8,7 +8,7 @@
 
 		public bool IsInfArgs => false;
 
-		public bool IsUnsafe => false;
+		public bool IsUnsafe { get; private set; }
 
 		public TypeSpec ReturnType => _voidType;
 
@@ -17,12 +17,13 @@
 		public readonly AccessModifier Access;
 		private readonly TypeSpec _voidType;
 
-		public DestructorDesc(AccessModifier access, TypeDesc declaringType, TypeSpec voidType)
+		public DestructorDesc(AccessModifier access, TypeDesc declaringType, TypeSpec voidType, bool isUnsafe = false)
 		{
 			Access = access;
 			_voidType = voidType;
 			ImplicitArgument = new TypeSpec(declaringType, [Qualifier.Reference]);
 			Name = "dtor";
+			IsUnsafe = isUnsafe;
 		}
 
 	}

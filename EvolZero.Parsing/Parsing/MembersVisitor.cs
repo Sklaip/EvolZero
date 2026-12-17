@@ -213,7 +213,7 @@ namespace EvolZero.Parsing
 				parameters = ParseParams(prms);
 			}
 
-			ValidateNoUnsafeModifier(context.extraModifier(), "конструктора");
+			string[] modifiers = context.extraModifier()?.Select(x => x?.GetText() ?? "").ToArray() ?? [];
 
 			if (_currentClassConstructors == null) throw new NotImplementedException();
 
@@ -221,20 +221,20 @@ namespace EvolZero.Parsing
 
 			List<LifetimeDecl>? lifetimes = ParseAndValidateLifetimes(context.lifetimesDecl(), parameters, allowThis: true, allowReturn: false);
 
-			_currentClassConstructors.Add(new ConstructorSignature(parameters, [], access, lifetimes, GetPosition(context)));
+			_currentClassConstructors.Add(new ConstructorSignature(parameters, modifiers, access, lifetimes, GetPosition(context)));
 
 			return null;
 		}
 
 		public override object? VisitDesctructorDecl([NotNull] DesctructorDeclContext context)
 		{
-			ValidateNoUnsafeModifier(context.extraModifier(), "деструктора");
+			string[] modifiers = context.extraModifier()?.Select(x => x?.GetText() ?? "").ToArray() ?? [];
 
 			if (_currentClassDestructors == null) throw new NotImplementedException();
 
 			AccessModifier access = ParsingCommon.ParseAccessModifier(context.accessModifier(), isClassMember: true);
 
-			_currentClassDestructors.Add(new DestructorSignature([], access, GetPosition(context)));
+			_currentClassDestructors.Add(new DestructorSignature(modifiers, access, GetPosition(context)));
 
 			return null;
 		}

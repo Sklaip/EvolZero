@@ -181,6 +181,7 @@ namespace EvolZero.Core.Analysis
 
 			var childs = new List<ILogicModel>();
 			var statement = new ConstructorStatement(ctorDesc, childs, new TypeSpec(_semanticsValidator.VoidType), CurrentPosition);
+			bool isUnsafe = ctorDesc.IsUnsafe;
 
 			block.StatementChilds.Add(statement);
 
@@ -193,7 +194,7 @@ namespace EvolZero.Core.Analysis
 
 			var classFields = currentClass?.TypeDesc.Variables.Values.Select(x => (x.Name, new Field(x, false))).ToDictionary();
 
-			_blocks.Push(new CodeBlock(statement, childs, variables, classFields, statement, currentClass));
+			_blocks.Push(new CodeBlock(statement, childs, variables, classFields, statement, currentClass, isUnsafe));
 		}
 
 		public void EnterToDestructor()
@@ -211,13 +212,14 @@ namespace EvolZero.Core.Analysis
 
 			var childs = new List<ILogicModel>();
 			var statement = new DestructorStatement(dtorDesc, childs, new TypeSpec(_semanticsValidator.VoidType), CurrentPosition);
+			bool isUnsafe = dtorDesc.IsUnsafe;
 
 			block.StatementChilds.Add(statement);
 
 			var variables = new Dictionary<string, Var>();
 			var classFields = currentClass?.TypeDesc.Variables.Values.Select(x => (x.Name, new Field(x, true))).ToDictionary();
 
-			_blocks.Push(new CodeBlock(statement, childs, variables, classFields, statement, currentClass));
+			_blocks.Push(new CodeBlock(statement, childs, variables, classFields, statement, currentClass, isUnsafe));
 		}
 
 		public void EnterToIfBlock(Expression condition)
@@ -531,6 +533,10 @@ namespace EvolZero.Core.Analysis
 			if (ctorDesc == null)
 				return new StubForErrorExpression(CurrentPosition);
 
+			var unsafeMode = _blocks.Peek().IsUnsafe;
+			if (!_semanticsValidator.ValidateUnsafeCall(ctorDesc, unsafeMode, CurrentPosition))
+				return new StubForErrorExpression(CurrentPosition);
+
 			if (!_semanticsValidator.ValidateReferenceQualifiers(arguments, ctorDesc.Arguments))
 				return new StubForErrorExpression(CurrentPosition);
 
@@ -562,6 +568,10 @@ namespace EvolZero.Core.Analysis
 
 			if (ctorDesc != null)
 			{
+				var unsafeMode = _blocks.Peek().IsUnsafe;
+				if (!_semanticsValidator.ValidateUnsafeCall(ctorDesc, unsafeMode, CurrentPosition))
+					return new StubForErrorExpression(CurrentPosition);
+
 				if (!_semanticsValidator.ValidateReferenceQualifiers(arguments, ctorDesc.Arguments))
 					return new StubForErrorExpression(CurrentPosition);
 

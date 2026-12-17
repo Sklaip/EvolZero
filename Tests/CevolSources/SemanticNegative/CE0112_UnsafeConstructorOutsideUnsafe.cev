@@ -1,6 +1,6 @@
 namespace Program;
 
-class Holder
+class UnsafeHolder
 {
 	public unsafe ctor()
 	{
@@ -9,5 +9,6 @@ class Holder
 
 int main()
 {
+	refo UnsafeHolder holder = new UnsafeHolder();
 	return 0;
 }

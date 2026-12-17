@@ -19,6 +19,19 @@ public sealed class UnsafeModifierTests : IDisposable
 		TestAssertions.AssertOutputLines(exePath, _compiler.WorkDir, expectedLines);
 	}
 
+	[Fact]
+	public void UnsafeConstructorAndDestructorBodiesCompileAndRun()
+	{
+		string exePath = _compiler.Compile("Unsafe", ["UnsafeModifierCtorDtor.cev"]);
+
+		string[] expectedLines =
+		[
+			"11",
+		];
+
+		TestAssertions.AssertOutputLines(exePath, _compiler.WorkDir, expectedLines);
+	}
+
 	public void Dispose()
 	{
 		_compiler.Dispose();

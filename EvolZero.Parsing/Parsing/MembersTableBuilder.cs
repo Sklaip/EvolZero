@@ -103,6 +103,7 @@ namespace EvolZero.Parsing
 
 				IFuncRefData funcRefs;
 				bool infArgs = ctor.modifiers.Contains("infargs"); // TODO: енумом модификаторы сделать что ли, или флагами
+				bool isUnsafe = ctor.modifiers.Contains("unsafe");
 
 				LifetimeDecl[] lifetimes;
 				if (ctor.Lifetimes == null)
@@ -119,7 +120,7 @@ namespace EvolZero.Parsing
 				}
 
 				var voidType = new TypeSpec(_existsClasses["void"]);
-				var ctorDesc = new ConstructorDesc(arguments.ToArray(), ctor.Access, lifetimes, currentClass, voidType);
+				var ctorDesc = new ConstructorDesc(arguments.ToArray(), ctor.Access, lifetimes, currentClass, voidType, isUnsafe);
 
 				bool duplicate = currentClass.Constructors.Any(x => SameSignature(x.Arguments, x.IsInfArgs, ctorDesc.Arguments, ctorDesc.IsInfArgs));
 				if (duplicate)
@@ -148,7 +149,8 @@ namespace EvolZero.Parsing
 				}
 
 				string funcName = $"{currentClass.Name}_dtor";
-				currentClass.Destructors.Add(new DestructorDesc(dtor.Access, currentClass, voidType));
+				bool isUnsafe = dtor.modifiers.Contains("unsafe");
+				currentClass.Destructors.Add(new DestructorDesc(dtor.Access, currentClass, voidType, isUnsafe));
 			}
 		}
 

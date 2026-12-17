@@ -12,7 +12,7 @@ namespace EvolZero.Core.MemebersModels
 
 		public bool IsInfArgs => false;
 
-		public bool IsUnsafe => false;
+		public bool IsUnsafe { get; private set; }
 
 		public TypeSpec ReturnType => _voidType;
 
@@ -22,7 +22,7 @@ namespace EvolZero.Core.MemebersModels
 		public readonly LifetimeDecl[] Lifetimes;
 		private readonly TypeSpec _voidType;
 
-		public ConstructorDesc(Argument[] arguments, AccessModifier access, LifetimeDecl[] lifetimes, TypeDesc declaringType, TypeSpec voidType)
+		public ConstructorDesc(Argument[] arguments, AccessModifier access, LifetimeDecl[] lifetimes, TypeDesc declaringType, TypeSpec voidType, bool isUnsafe = false)
 		{
 			Arguments = arguments;
 			Access = access;
@@ -30,6 +30,7 @@ namespace EvolZero.Core.MemebersModels
 			_voidType = voidType;
 			ImplicitArgument = new TypeSpec(declaringType, [Qualifier.Reference]);
 			Name = "ctor";
+			IsUnsafe = isUnsafe;
 		}
 
 	}

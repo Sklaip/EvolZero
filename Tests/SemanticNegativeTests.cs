@@ -175,24 +175,17 @@ public sealed class SemanticNegativeTests : IDisposable
 	}
 
 	[Fact]
+	public void UnsafeConstructorCallOutsideUnsafe_FailsWithCE0112()
+	{
+		TestAssertions.AssertCompilationFails(
+			_compiler, "SemanticNegative", "CE0112_UnsafeConstructorOutsideUnsafe.cev", new ExpectedDiagnostic("CE0112", 12));
+	}
+
+	[Fact]
 	public void UnsafeField_FailsWithM010()
 	{
 		TestAssertions.AssertCompilationFails(
 			_compiler, "SemanticNegative", "M010_UnsafeField.cev", new ExpectedDiagnostic("M010", 5));
-	}
-
-	[Fact]
-	public void UnsafeConstructor_FailsWithM010()
-	{
-		TestAssertions.AssertCompilationFails(
-			_compiler, "SemanticNegative", "M010_UnsafeConstructor.cev", new ExpectedDiagnostic("M010", 5));
-	}
-
-	[Fact]
-	public void UnsafeDestructor_FailsWithM010()
-	{
-		TestAssertions.AssertCompilationFails(
-			_compiler, "SemanticNegative", "M010_UnsafeDestructor.cev", new ExpectedDiagnostic("M010", 5));
 	}
 
 	public void Dispose() => _compiler.Dispose();

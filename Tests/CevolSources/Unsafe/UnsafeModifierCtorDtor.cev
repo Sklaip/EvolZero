@@ -1,0 +1,34 @@
+namespace Program;
+
+extern infargs int printf(ref byte ptr);
+
+unsafe int unsafeInc(int value)
+{
+	return value + 1;
+}
+
+class UnsafeHolder
+{
+	public int Value;
+
+	public unsafe ctor(int value)
+	{
+		Value = unsafeInc(value);
+		printf(ref "%d\n", Value);
+	}
+
+	public unsafe dtor()
+	{
+		int ignored = unsafeInc(Value);
+	}
+}
+
+int main()
+{
+	unsafe
+	{
+		refo UnsafeHolder holder = new UnsafeHolder(10);
+	}
+
+	return 0;
+}
