@@ -1,0 +1,12 @@
+namespace Program;
+
+int main()
+{
+	double a = 1.0;
+	bool b = a > 0.0;
+	if (a < b)
+	{
+		return 1;
+	}
+	return 0;
+}

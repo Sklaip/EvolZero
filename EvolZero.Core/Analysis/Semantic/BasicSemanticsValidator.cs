@@ -563,10 +563,23 @@ namespace EvolZero.Core.Analysis.Semantic
 				return false;
 			}
 
-			if (!_typeAnalyzer.SoftCheckTypeMatching(expr.ResultTypeSpec, toType))
+			TypeSpec fromType = expr.ResultTypeSpec;
+			bool fromNumeric = fromType.Type is IntegerTypeDesc or FloatTypeDesc;
+			bool toNumeric = toType.Type is IntegerTypeDesc or FloatTypeDesc;
+			if (fromNumeric && toNumeric)
+				return true;
+
+			bool fromIsPointer = fromType.IsRef;
+			bool toIsPointer = toType.IsRef;
+			bool fromIsInt = fromType.Type is IntegerTypeDesc;
+			bool toIsInt = toType.Type is IntegerTypeDesc;
+			if ((fromIsPointer && toIsPointer) || (fromIsInt && toIsPointer) || (fromIsPointer && toIsInt))
+				return true;
+
+			if (!_typeAnalyzer.SoftCheckTypeMatching(fromType, toType))
 			{
 				_errorsBag.AddError(COMPILATION_LAYER, "CE0204",
-					$"В безопасном контексте запрещено приведение несовместимых типов: '{expr.ResultTypeSpec}' к '{toType}'.", pos);
+					$"В безопасном контексте запрещено приведение несовместимых типов: '{fromType}' к '{toType}'.", pos);
 				return false;
 			}
 
@@ -575,17 +588,19 @@ namespace EvolZero.Core.Analysis.Semantic
 
 		public bool ValidateArithmeticOperands(TypeSpec left, TypeSpec right, string operand, PositionInSources pos)
 		{
-			if (left.Type is FloatTypeDesc || right.Type is FloatTypeDesc)
+			bool leftNumeric = left.Type is IntegerTypeDesc or FloatTypeDesc;
+			bool rightNumeric = right.Type is IntegerTypeDesc or FloatTypeDesc;
+			if (!leftNumeric || !rightNumeric)
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "CE0604",
-					$"Арифметическая операция '{operand}' с числами с плавающей точкой пока не поддерживается (типы: '{left}', '{right}').", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0201",
+					$"Арифметическая операция '{operand}' поддерживается только для числовых типов, получены '{left}' и '{right}'.", pos);
 				return false;
 			}
 
 			if (!_typeAnalyzer.SoftCheckTypeMatching(left, right))
 			{
 				_errorsBag.AddError(COMPILATION_LAYER, "CE0201",
-					$"Операнды арифметической операции '{operand}' должны иметь совместимые типы, получены '{left}' и '{right}'.", pos);
+					$"Операнды арифметической операции '{operand}' должны иметь совместимые числовые типы, получены '{left}' и '{right}'.", pos);
 				return false;
 			}
 
@@ -594,12 +609,18 @@ namespace EvolZero.Core.Analysis.Semantic
 
 		public bool? ClassifyComparison(TypeSpec left, TypeSpec right, PositionInSources pos)
 		{
-			if (left.Type is FloatTypeDesc || right.Type is FloatTypeDesc)
+			bool leftNumeric = left.Type is IntegerTypeDesc or FloatTypeDesc;
+			bool rightNumeric = right.Type is IntegerTypeDesc or FloatTypeDesc;
+			if (!leftNumeric || !rightNumeric || !_typeAnalyzer.SoftCheckTypeMatching(left, right))
 			{
-				_errorsBag.AddError(COMPILATION_LAYER, "CE0604",
-					$"Сравнение чисел с плавающей точкой пока не поддерживается (типы: '{left}', '{right}').", pos);
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0201",
+					$"Операнды сравнения должны иметь совместимые числовые типы, получены '{left}' и '{right}'.", pos);
 				return null;
 			}
+
+			// Для float-сравнений признак signed не используется (в кодогенерации выбирается FCmp).
+			if (left.Type is FloatTypeDesc || right.Type is FloatTypeDesc)
+				return true;
 
 			var uLongType = new TypeSpec(_membersFinder.ULongType);
 			var longType = new TypeSpec(_membersFinder.LongType);
@@ -614,9 +635,8 @@ namespace EvolZero.Core.Analysis.Semantic
 				return true;
 			}
 
-			_errorsBag.AddError(COMPILATION_LAYER, "CE0201",
-				$"Операнды сравнения должны иметь совместимые целочисленные типы, получены '{left}' и '{right}'.", pos);
-			return null;
+			// Совместимые целые меньшей ширины считаем знаковыми.
+			return true;
 		}
 
 		public bool ValidateLogicalAndOperands(TypeSpec left, TypeSpec right, PositionInSources pos)

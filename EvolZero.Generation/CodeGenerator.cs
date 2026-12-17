@@ -403,6 +403,19 @@ namespace EvolZero.Generation
             return new SimpleValueAccessor(constValue, typeRef);
         }
 
+        public IValueAccessor CreateFloatConst(double value, BaseTypes type)
+        {
+            LLVMTypeRef typeRef = type switch
+            {
+                BaseTypes.Float => _context.FloatType,
+                BaseTypes.Double => _context.DoubleType,
+                _ => throw new NotImplementedException()
+            };
+
+            LLVMValueRef constValue = LLVMValueRef.CreateConstReal(typeRef, value);
+            return new SimpleValueAccessor(constValue, typeRef);
+        }
+
         public IValueAccessor CreateGlobalArray(byte[] bytes)
         {
             LLVMTypeRef arrayType = LLVMTypeRef.CreateArray(_context.Int8Type, (uint)bytes.Length);
@@ -447,50 +460,158 @@ namespace EvolZero.Generation
         {
             var aValue = a.GetValue();
             var bValue = b.GetValue();
+            var aType = a.GetInnerType();
+            var bType = b.GetInnerType();
 
-            LLVMTypeRef resultType = a.GetInnerType();
-            if (a.GetInnerType().IntWidth < b.GetInnerType().IntWidth)
+            if (aType.Kind == LLVMTypeKind.LLVMFloatTypeKind || aType.Kind == LLVMTypeKind.LLVMDoubleTypeKind
+                || bType.Kind == LLVMTypeKind.LLVMFloatTypeKind || bType.Kind == LLVMTypeKind.LLVMDoubleTypeKind)
             {
-                aValue = _builder.BuildSExt(aValue, b.GetInnerType(), "sext");
-                resultType = b.GetInnerType();
+                LLVMTypeRef resultType = (aType.Kind == LLVMTypeKind.LLVMDoubleTypeKind || bType.Kind == LLVMTypeKind.LLVMDoubleTypeKind)
+                    ? _context.DoubleType : aType;
+                if (aType != resultType) aValue = _builder.BuildFPExt(aValue, resultType, "fext");
+                if (bType != resultType) bValue = _builder.BuildFPExt(bValue, resultType, "fext");
+                return new SimpleValueAccessor(_builder.BuildFAdd(aValue, bValue), resultType);
             }
-            else if (a.GetInnerType().IntWidth > b.GetInnerType().IntWidth)
+
+            LLVMTypeRef intResultType = aType;
+            if (aType.IntWidth < bType.IntWidth)
             {
-                bValue = _builder.BuildSExt(bValue, a.GetInnerType(), "sext");
+                aValue = _builder.BuildSExt(aValue, bType, "sext");
+                intResultType = bType;
+            }
+            else if (aType.IntWidth > bType.IntWidth)
+            {
+                bValue = _builder.BuildSExt(bValue, aType, "sext");
             }
 
             LLVMValueRef xNew = _builder.BuildAdd(aValue, bValue);
-            return new SimpleValueAccessor(xNew, resultType);
+            return new SimpleValueAccessor(xNew, intResultType);
         }
 
         public IValueAccessor Mul(IValueAccessor a, IValueAccessor b)
         {
             var aValue = a.GetValue();
             var bValue = b.GetValue();
+            var aType = a.GetInnerType();
+            var bType = b.GetInnerType();
 
-            LLVMTypeRef resultType = a.GetInnerType();
-            if (a.GetInnerType().IntWidth < b.GetInnerType().IntWidth)
+            if (aType.Kind == LLVMTypeKind.LLVMFloatTypeKind || aType.Kind == LLVMTypeKind.LLVMDoubleTypeKind
+                || bType.Kind == LLVMTypeKind.LLVMFloatTypeKind || bType.Kind == LLVMTypeKind.LLVMDoubleTypeKind)
             {
-                aValue = _builder.BuildSExt(aValue, b.GetInnerType(), "sext");
-                resultType = b.GetInnerType();
+                LLVMTypeRef resultType = (aType.Kind == LLVMTypeKind.LLVMDoubleTypeKind || bType.Kind == LLVMTypeKind.LLVMDoubleTypeKind)
+                    ? _context.DoubleType : aType;
+                if (aType != resultType) aValue = _builder.BuildFPExt(aValue, resultType, "fext");
+                if (bType != resultType) bValue = _builder.BuildFPExt(bValue, resultType, "fext");
+                return new SimpleValueAccessor(_builder.BuildFMul(aValue, bValue), resultType);
             }
-            else if (a.GetInnerType().IntWidth > b.GetInnerType().IntWidth)
+
+            LLVMTypeRef intResultType = aType;
+            if (aType.IntWidth < bType.IntWidth)
             {
-                bValue = _builder.BuildSExt(bValue, a.GetInnerType(), "sext");
+                aValue = _builder.BuildSExt(aValue, bType, "sext");
+                intResultType = bType;
+            }
+            else if (aType.IntWidth > bType.IntWidth)
+            {
+                bValue = _builder.BuildSExt(bValue, aType, "sext");
             }
 
             LLVMValueRef xNew = _builder.BuildMul(aValue, bValue);
-            return new SimpleValueAccessor(xNew, resultType);
+            return new SimpleValueAccessor(xNew, intResultType);
         }
 
         public IValueAccessor Sub(IValueAccessor a, IValueAccessor b)
         {
-            LLVMValueRef xNew = _builder.BuildSub(a.GetValue(), b.GetValue());
-            return new SimpleValueAccessor(xNew, a.GetInnerType());
+            var aValue = a.GetValue();
+            var bValue = b.GetValue();
+            var aType = a.GetInnerType();
+            var bType = b.GetInnerType();
+
+            if (aType.Kind == LLVMTypeKind.LLVMFloatTypeKind || aType.Kind == LLVMTypeKind.LLVMDoubleTypeKind
+                || bType.Kind == LLVMTypeKind.LLVMFloatTypeKind || bType.Kind == LLVMTypeKind.LLVMDoubleTypeKind)
+            {
+                LLVMTypeRef resultType = (aType.Kind == LLVMTypeKind.LLVMDoubleTypeKind || bType.Kind == LLVMTypeKind.LLVMDoubleTypeKind)
+                    ? _context.DoubleType : aType;
+                if (aType != resultType) aValue = _builder.BuildFPExt(aValue, resultType, "fext");
+                if (bType != resultType) bValue = _builder.BuildFPExt(bValue, resultType, "fext");
+                return new SimpleValueAccessor(_builder.BuildFSub(aValue, bValue), resultType);
+            }
+
+            LLVMTypeRef intResultType = aType;
+            if (aType.IntWidth < bType.IntWidth)
+            {
+                aValue = _builder.BuildSExt(aValue, bType, "sext");
+                intResultType = bType;
+            }
+            else if (aType.IntWidth > bType.IntWidth)
+            {
+                bValue = _builder.BuildSExt(bValue, aType, "sext");
+            }
+
+            return new SimpleValueAccessor(_builder.BuildSub(aValue, bValue), intResultType);
+        }
+
+        public IValueAccessor Div(IValueAccessor a, IValueAccessor b, bool signed)
+        {
+            var aValue = a.GetValue();
+            var bValue = b.GetValue();
+            var aType = a.GetInnerType();
+            var bType = b.GetInnerType();
+
+            if (aType.Kind == LLVMTypeKind.LLVMFloatTypeKind || aType.Kind == LLVMTypeKind.LLVMDoubleTypeKind
+                || bType.Kind == LLVMTypeKind.LLVMFloatTypeKind || bType.Kind == LLVMTypeKind.LLVMDoubleTypeKind)
+            {
+                LLVMTypeRef resultType = (aType.Kind == LLVMTypeKind.LLVMDoubleTypeKind || bType.Kind == LLVMTypeKind.LLVMDoubleTypeKind)
+                    ? _context.DoubleType : aType;
+                if (aType != resultType) aValue = _builder.BuildFPExt(aValue, resultType, "fext");
+                if (bType != resultType) bValue = _builder.BuildFPExt(bValue, resultType, "fext");
+                return new SimpleValueAccessor(_builder.BuildFDiv(aValue, bValue), resultType);
+            }
+
+            LLVMTypeRef intResultType = aType;
+            if (aType.IntWidth < bType.IntWidth)
+            {
+                aValue = _builder.BuildSExt(aValue, bType, "sext");
+                intResultType = bType;
+            }
+            else if (aType.IntWidth > bType.IntWidth)
+            {
+                bValue = _builder.BuildSExt(bValue, aType, "sext");
+            }
+
+            var div = signed ? _builder.BuildSDiv(aValue, bValue) : _builder.BuildUDiv(aValue, bValue);
+            return new SimpleValueAccessor(div, intResultType);
         }
 
         public IValueAccessor Compare(IValueAccessor a, IValueAccessor b, bool signed, CompareOperator compareType)
         {
+            var aType = a.GetInnerType();
+            var bType = b.GetInnerType();
+            bool isFloat = aType.Kind == LLVMTypeKind.LLVMFloatTypeKind || aType.Kind == LLVMTypeKind.LLVMDoubleTypeKind
+                || bType.Kind == LLVMTypeKind.LLVMFloatTypeKind || bType.Kind == LLVMTypeKind.LLVMDoubleTypeKind;
+
+            if (isFloat)
+            {
+                var aValue = a.GetValue();
+                var bValue = b.GetValue();
+                LLVMTypeRef resultType = (aType.Kind == LLVMTypeKind.LLVMDoubleTypeKind || bType.Kind == LLVMTypeKind.LLVMDoubleTypeKind)
+                    ? _context.DoubleType : aType;
+                if (aType != resultType) aValue = _builder.BuildFPExt(aValue, resultType, "fext");
+                if (bType != resultType) bValue = _builder.BuildFPExt(bValue, resultType, "fext");
+
+                LLVMRealPredicate fpred = compareType switch
+                {
+                    CompareOperator.Equal => LLVMRealPredicate.LLVMRealOEQ,
+                    CompareOperator.NotEqual => LLVMRealPredicate.LLVMRealONE,
+                    CompareOperator.GreaterThan => LLVMRealPredicate.LLVMRealOGT,
+                    CompareOperator.GreaterThanOrEqual => LLVMRealPredicate.LLVMRealOGE,
+                    CompareOperator.LessThan => LLVMRealPredicate.LLVMRealOLT,
+                    CompareOperator.LessThanOrEqual => LLVMRealPredicate.LLVMRealOLE,
+                    _ => throw new NotImplementedException()
+                };
+                return new LogicalOperationAccessor(() => _builder.BuildFCmp(fpred, aValue, bValue), _context.Int1Type);
+            }
+
             LLVMIntPredicate predicate;
             switch (compareType)
             {

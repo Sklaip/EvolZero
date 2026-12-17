@@ -518,7 +518,17 @@ namespace EvolZero.Parsing
 			SetCurrentPosition(context);
 
 			var value = context.NUMBER().GetText();
-			var num = BigInteger.Parse(value);
+
+			if (value.Contains('.'))
+			{
+				double d = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
+				if (context.MINUS() != null) d = -d;
+				var floatRes = _semanticAnalyzer.CreateDouble(d);
+				_semanticAnalyzer.CurrentPosition = lastPos;
+				return floatRes;
+			}
+
+			var num = BigInteger.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
 
 			if (context.MINUS() != null) num *= -1;
 

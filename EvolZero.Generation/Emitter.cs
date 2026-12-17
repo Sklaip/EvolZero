@@ -192,6 +192,11 @@ namespace EvolZero.Generation
 			return _codeGenerator.CreateIntConst(num, expr.IntType);
 		}
 
+		protected override IValueAccessor CreateFloatConst(FloatConstExpression expr)
+		{
+			return _codeGenerator.CreateFloatConst(expr.Value, expr.IntType);
+		}
+
 		protected override IValueAccessor CreateVar(VariableCreatingExpression expr)
 		{
 			var varAccessor = _codeGenerator.CreateVar(expr.Name, GetActualTypeRef(expr.ResultTypeSpec));
@@ -266,6 +271,9 @@ namespace EvolZero.Generation
 					return _codeGenerator.Sub(left, right);
 				case BinaryOperation.Multiple:
 					return _codeGenerator.Mul(left, right);
+				case BinaryOperation.Division:
+					bool signedDiv = expr.ResultTypeSpec.Type is EvolZero.Core.MemebersModels.IntegerTypeDesc intDesc && intDesc.Name != "ulong" && intDesc.Name != "uint" && intDesc.Name != "ushort" && intDesc.Name != "byte";
+					return _codeGenerator.Div(left, right, signedDiv);
 				case BinaryOperation.Assing:
 					_codeGenerator.Assign(left, right);
 					return right;

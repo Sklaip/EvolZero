@@ -90,5 +90,33 @@ public sealed class SemanticNegativeTests : IDisposable
 			_compiler, "SemanticNegative", "M009_ReturnInConstructor.cev", new ExpectedDiagnostic("M009", 5));
 	}
 
+	[Fact]
+	public void FloatBitwise_FailsWithCE0201()
+	{
+		TestAssertions.AssertCompilationFails(
+			_compiler, "SemanticNegative", "CE0201_FloatBitwise.cev", new ExpectedDiagnostic("CE0201", 7));
+	}
+
+	[Fact]
+	public void FloatArithmeticWithBool_FailsWithCE0201()
+	{
+		TestAssertions.AssertCompilationFails(
+			_compiler, "SemanticNegative", "CE0201_FloatArithmeticWithBool.cev", new ExpectedDiagnostic("CE0201", 7));
+	}
+
+	[Fact]
+	public void FloatCompareWithBool_FailsWithCE0201()
+	{
+		TestAssertions.AssertCompilationFails(
+			_compiler, "SemanticNegative", "CE0201_FloatCompareWithBool.cev", new ExpectedDiagnostic("CE0201", 7));
+	}
+
+	[Fact]
+	public void CastDoubleToBool_FailsWithCE0204()
+	{
+		TestAssertions.AssertCompilationFails(
+			_compiler, "SemanticNegative", "CE0204_CastDoubleToBool.cev", new ExpectedDiagnostic("CE0204", 6));
+	}
+
 	public void Dispose() => _compiler.Dispose();
 }

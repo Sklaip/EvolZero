@@ -714,7 +714,7 @@ namespace EvolZero.Core.Analysis
 				return new StubForErrorExpression(CurrentPosition);
 			}
 
-			var resultType = GetWiderType(leftAccessor.ResultTypeSpec, rightAccessor.ResultTypeSpec);
+			var resultType = GetCommonNumericType(leftAccessor.ResultTypeSpec, rightAccessor.ResultTypeSpec);
 			leftAccessor = ImplicitIntExtenssion(leftAccessor, resultType);
 			rightAccessor = ImplicitIntExtenssion(rightAccessor, resultType);
 
@@ -741,7 +741,12 @@ namespace EvolZero.Core.Analysis
 				return new StubForErrorExpression(CurrentPosition);
 			}
 
-			return new CompareOperationExpression(compareOperator, isSigned.Value, leftAccessor, rightAccessor, boolTypeSpec, CurrentPosition);
+			var commonType = GetCommonNumericType(leftAccessor.ResultTypeSpec, rightAccessor.ResultTypeSpec);
+			leftAccessor = ImplicitIntExtenssion(leftAccessor, commonType);
+			rightAccessor = ImplicitIntExtenssion(rightAccessor, commonType);
+
+			bool signed = commonType.Type is FloatTypeDesc ? true : isSigned.Value;
+			return new CompareOperationExpression(compareOperator, signed, leftAccessor, rightAccessor, boolTypeSpec, CurrentPosition);
 		}
 
 		public Expression LogicalAnd(Expression left, Expression right)
@@ -838,6 +843,16 @@ namespace EvolZero.Core.Analysis
 		public Expression CreateByte(BigInteger num)
 		{
 			return new NumConstExpression(new TypeSpec(_semanticsValidator.GetType("byte")), BaseTypes.Byte, num, CurrentPosition);
+		}
+
+		public Expression CreateDouble(double num)
+		{
+			return new FloatConstExpression(new TypeSpec(_semanticsValidator.GetType("double")), BaseTypes.Double, num, CurrentPosition);
+		}
+
+		public Expression CreateFloat(double num)
+		{
+			return new FloatConstExpression(new TypeSpec(_semanticsValidator.GetType("float")), BaseTypes.Float, num, CurrentPosition);
 		}
 
 		public Expression CreateString(string str)
@@ -1096,26 +1111,36 @@ namespace EvolZero.Core.Analysis
 		private Expression ImplicitIntExtenssion(Expression expr, TypeSpec resultType)
 		{
 			_semanticsValidator.CheckInitializable(expr, CurrentPosition);
-			if (expr.ResultTypeSpec.Type == resultType.Type) return expr;
+			if (expr.ResultTypeSpec.Equals(resultType)) return expr;
 
-			var doubleType = _semanticsValidator.GetType("double");
+			var fromType = expr.ResultTypeSpec;
 
-			if (expr.ResultTypeSpec.Type is FloatTypeDesc && resultType.Type is FloatTypeDesc)
+			if (fromType.Type is FloatTypeDesc && resultType.Type is FloatTypeDesc)
 			{
-				return new FloatToFloatExpression(expr, resultType, CurrentPosition);
+				// Расширение float->double; для сужения используем trunc (на случай явных/внутренних приведений).
+				if (_typeAnalyzer.CheckTypeMatching(resultType, fromType, out _))
+					return new FloatToFloatExpression(expr, resultType, CurrentPosition);
+				return new FloatTruncExpression(expr, resultType, CurrentPosition);
 			}
 
-			bool isSigned = _semanticsValidator.IsSignedInteger(expr.ResultTypeSpec);
-			bool resultTypeIsFloat = _typeAnalyzer.CheckTypeMatching(resultType, new TypeSpec(doubleType), out _);
+			if (fromType.Type is IntegerTypeDesc && resultType.Type is FloatTypeDesc)
+			{
+				return new IntToFloatExtensionExpression(expr, _semanticsValidator.IsSignedInteger(fromType), resultType, CurrentPosition);
+			}
 
-			if (resultTypeIsFloat)
+			if (fromType.Type is FloatTypeDesc && resultType.Type is IntegerTypeDesc)
 			{
-				return new IntToFloatExtensionExpression(expr, isSigned, resultType, CurrentPosition);
+				return new FloatToIntExpression(expr, _semanticsValidator.IsSignedInteger(resultType), resultType, CurrentPosition);
 			}
-			else
+
+			if (fromType.Type is IntegerTypeDesc && resultType.Type is IntegerTypeDesc)
 			{
-				return new IntToIntExtensionExpression(expr, isSigned, resultType, CurrentPosition);
+				if (_typeAnalyzer.CheckTypeMatching(resultType, fromType, out _))
+					return new IntToIntExtensionExpression(expr, _semanticsValidator.IsSignedInteger(fromType), resultType, CurrentPosition);
+				return new IntTruncExpression(expr, resultType, CurrentPosition);
 			}
+
+			return new CastExpression(expr, resultType, CurrentPosition);
 		}
 
 		private Expression AutoDereferenceIfPointer(Expression expr) => AutoDereferenceIfPointer(expr, false);
@@ -1133,7 +1158,25 @@ namespace EvolZero.Core.Analysis
 
 		private TypeSpec GetWiderType(TypeSpec first, TypeSpec second)
 		{
-			return _typeAnalyzer.CheckTypeMatching(first, second, out _) ? first : second;
+			if (first.Equals(second)) return first;
+			if (_typeAnalyzer.CheckTypeMatching(first, second, out _)) return first;
+			if (_typeAnalyzer.CheckTypeMatching(second, first, out _)) return second;
+			return first;
+		}
+
+		private TypeSpec GetCommonNumericType(TypeSpec first, TypeSpec second)
+		{
+			if (first.Type is FloatTypeDesc || second.Type is FloatTypeDesc)
+			{
+				if (first.Type.Name == "double" || second.Type.Name == "double")
+					return new TypeSpec(_semanticsValidator.GetType("double"));
+				return new TypeSpec(_semanticsValidator.GetType("float"));
+			}
+
+			if (first.Equals(second)) return first;
+			if (_typeAnalyzer.CheckTypeMatching(first, second, out _)) return first;
+			if (_typeAnalyzer.CheckTypeMatching(second, first, out _)) return second;
+			return first;
 		}
 
 		private bool CheckStubForError(params Expression[] expressions)

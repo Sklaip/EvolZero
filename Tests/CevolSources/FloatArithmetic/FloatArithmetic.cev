@@ -1,0 +1,43 @@
+namespace Program;
+
+extern infargs int printf(ref byte ptr);
+
+int main()
+{
+	double a = 7.5;
+	double b = 2.5;
+
+	printf(ref "%.2f\n", a + b);
+	printf(ref "%.2f\n", a - b);
+	printf(ref "%.2f\n", a * b);
+	printf(ref "%.2f\n", a / b);
+
+	int i = 2;
+	double mixed = a + i;
+	printf(ref "%.2f\n", mixed);
+
+	int truncated = (int) a;
+	printf(ref "%d\n", truncated);
+
+	double fromInt = (double) 3;
+	printf(ref "%.2f\n", fromInt);
+
+	double implicit = 1;
+	printf(ref "%.2f\n", implicit);
+
+	if (a > b) { printf(ref "1\n"); } else { printf(ref "0\n"); }
+	if (a < b) { printf(ref "1\n"); } else { printf(ref "0\n"); }
+	if (a == 7.5) { printf(ref "1\n"); } else { printf(ref "0\n"); }
+	if (a != b) { printf(ref "1\n"); } else { printf(ref "0\n"); }
+
+	float f = (float) 1.5;
+	float g = (float) 2.0;
+	float h = f + g;
+	printf(ref "%.2f\n", (double) h);
+
+	int d1 = 7;
+	int d2 = 2;
+	printf(ref "%d\n", d1 / d2);
+
+	return 0;
+}

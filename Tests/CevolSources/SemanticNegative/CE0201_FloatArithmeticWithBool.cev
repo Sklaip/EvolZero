@@ -1,0 +1,9 @@
+namespace Program;
+
+int main()
+{
+	double a = 1.0;
+	bool b = a > 0.0;
+	double c = a + b;
+	return 0;
+}
