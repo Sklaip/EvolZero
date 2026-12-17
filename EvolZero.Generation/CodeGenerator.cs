@@ -11,7 +11,6 @@ namespace EvolZero.Generation
         private readonly LLVMModuleRef _module;
         private readonly LLVMBuilderRef _builder;
 
-        //private Dictionary<string, LLVMValueRef> _variablesPointers = new();
         private LLVMValueRef CurrentFunction => _currentFunction.Value;
         private LLVMValueRef? _currentFunction;
         private LLVMValueRef? _funcReturnValuePtr;
@@ -35,9 +34,6 @@ namespace EvolZero.Generation
             _context = context;
             _module = module;
             _builder = _context.CreateBuilder();
-
-            DeclareMalloc();
-            DeclareFree();
 
             PointerType = new TypeRef(GetPointerType(), null, true);
             VoidType = new TypeRef(_context.VoidType);

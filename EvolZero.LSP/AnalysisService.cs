@@ -117,7 +117,17 @@ namespace EvolZero.LSP
 
 			types[AnonymousObjectTypeDesc.TYPE_NAME] = new AnonymousObjectTypeDesc();
 
-			return new MembersTable([], types);
+			var functions = new Dictionary<string, FuncDesc[]>();
+
+			// TODO: это по сути платформозависимая логика, malloc и free может и не быть. Потом куда-;нибудь вынести
+			var ponterToByte = new TypeSpec(types["byte"], [Qualifier.Owner, Qualifier.Reference]);
+			var sizeType = new TypeSpec(types["ulong"]);
+			var voidType = new TypeSpec(types["void"]);
+
+			functions["malloc"] = [new FuncDesc(ponterToByte, "malloc", [new Argument(sizeType, "size")], false, AccessModifier.Public, [], true)];
+			functions["free"] = [new FuncDesc(voidType, "free", [new Argument(ponterToByte, "ptr")], false, AccessModifier.Public, [], true)];
+
+			return new MembersTable(functions, types);
 		}
 
 		public IReadOnlyList<ErrorsBag.Error> Execute()
