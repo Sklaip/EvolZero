@@ -1,0 +1,8 @@
+namespace Program;
+
+int main()
+{
+	long a = (long)1;
+	double b = a;
+	return 0;
+}

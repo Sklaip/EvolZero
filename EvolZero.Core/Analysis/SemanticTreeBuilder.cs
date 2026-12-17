@@ -1168,15 +1168,73 @@ namespace EvolZero.Core.Analysis
 		{
 			if (first.Type is FloatTypeDesc || second.Type is FloatTypeDesc)
 			{
+				// Неявное приведение big-int -> float/double запрещено (потеря точности).
+				if (first.Type is IntegerTypeDesc && !CanImplicitlyConvertIntegerToFloat(first, second))
+					return first;
+				if (second.Type is IntegerTypeDesc && !CanImplicitlyConvertIntegerToFloat(second, first))
+					return first;
+
 				if (first.Type.Name == "double" || second.Type.Name == "double")
 					return new TypeSpec(_semanticsValidator.GetType("double"));
 				return new TypeSpec(_semanticsValidator.GetType("float"));
 			}
 
-			if (first.Equals(second)) return first;
-			if (_typeAnalyzer.CheckTypeMatching(first, second, out _)) return first;
-			if (_typeAnalyzer.CheckTypeMatching(second, first, out _)) return second;
-			return first;
+			if (first.Equals(second))
+				return PromoteSmallInteger(first);
+
+			string l = first.Type.Name;
+			string r = second.Type.Name;
+
+			if (l == "ulong" || r == "ulong")
+			{
+				if (l == "ulong" && r == "ulong") return first;
+				string other = l == "ulong" ? r : l;
+				if (other is "byte" or "ushort" or "uint") return new TypeSpec(_semanticsValidator.GetType("ulong"));
+				return first; // несовместимо, валидатор отклонит
+			}
+
+			if (l == "long" || r == "long") return new TypeSpec(_semanticsValidator.GetType("long"));
+
+			if (l == "uint" || r == "uint")
+			{
+				string other = l == "uint" ? r : l;
+				if (other is "sbyte" or "short" or "int") return new TypeSpec(_semanticsValidator.GetType("long"));
+				return new TypeSpec(_semanticsValidator.GetType("uint"));
+			}
+
+			return new TypeSpec(_semanticsValidator.GetType("int"));
+		}
+
+		private bool CanImplicitlyConvertIntegerToFloat(TypeSpec intType, TypeSpec floatType)
+		{
+			string i = intType.Type.Name;
+			string f = floatType.Type.Name == "double" ? "double" : "float";
+			if (f == "double")
+				return i is "byte" or "sbyte" or "short" or "ushort" or "int" or "uint";
+			return i is "byte" or "sbyte" or "short" or "ushort";
+		}
+
+		private static int IntegerRank(TypeSpec type)
+		{
+			return type.Type.Name switch
+			{
+				"byte" => 1,
+				"sbyte" => 1,
+				"short" => 2,
+				"ushort" => 2,
+				"int" => 3,
+				"uint" => 3,
+				"long" => 4,
+				"ulong" => 4,
+				_ => 0
+			};
+		}
+
+		private TypeSpec PromoteSmallInteger(TypeSpec type)
+		{
+			if (type.Type.Name is "byte" or "sbyte" or "short" or "ushort")
+				return new TypeSpec(_semanticsValidator.GetType("int"));
+			return type;
 		}
 
 		private bool CheckStubForError(params Expression[] expressions)

@@ -597,10 +597,10 @@ namespace EvolZero.Core.Analysis.Semantic
 				return false;
 			}
 
-			if (!_typeAnalyzer.SoftCheckTypeMatching(left, right))
+			if (!CanApplyNumericBinaryOperation(left, right))
 			{
 				_errorsBag.AddError(COMPILATION_LAYER, "CE0201",
-					$"Операнды арифметической операции '{operand}' должны иметь совместимые числовые типы, получены '{left}' и '{right}'.", pos);
+					$"Операнды арифметической операции '{operand}' имеют несовместимые числовые типы '{left}' и '{right}'.", pos);
 				return false;
 			}
 
@@ -611,32 +611,19 @@ namespace EvolZero.Core.Analysis.Semantic
 		{
 			bool leftNumeric = left.Type is IntegerTypeDesc or FloatTypeDesc;
 			bool rightNumeric = right.Type is IntegerTypeDesc or FloatTypeDesc;
-			if (!leftNumeric || !rightNumeric || !_typeAnalyzer.SoftCheckTypeMatching(left, right))
+			if (!leftNumeric || !rightNumeric || !CanApplyNumericBinaryOperation(left, right))
 			{
 				_errorsBag.AddError(COMPILATION_LAYER, "CE0201",
 					$"Операнды сравнения должны иметь совместимые числовые типы, получены '{left}' и '{right}'.", pos);
 				return null;
 			}
 
-			// Для float-сравнений признак signed не используется (в кодогенерации выбирается FCmp).
 			if (left.Type is FloatTypeDesc || right.Type is FloatTypeDesc)
-				return true;
+				return true; // для float signed не используется
 
-			var uLongType = new TypeSpec(_membersFinder.ULongType);
-			var longType = new TypeSpec(_membersFinder.LongType);
-
-			if (_typeAnalyzer.CheckTypeMatching(uLongType, left, out _) && _typeAnalyzer.CheckTypeMatching(uLongType, right, out _))
-			{
-				return false;
-			}
-
-			if (_typeAnalyzer.CheckTypeMatching(longType, left, out _) && _typeAnalyzer.CheckTypeMatching(longType, right, out _))
-			{
-				return true;
-			}
-
-			// Совместимые целые меньшей ширины считаем знаковыми.
-			return true;
+			// Определяем знаковость общего целого типа.
+			var common = GetCommonIntegerType(left, right);
+			return !IsUnsignedInteger(common);
 		}
 
 		public bool ValidateLogicalAndOperands(TypeSpec left, TypeSpec right, PositionInSources pos)
@@ -738,8 +725,69 @@ namespace EvolZero.Core.Analysis.Semantic
 
 		public bool IsSignedInteger(TypeSpec typeSpec)
 		{
-			var ulongType = _membersFinder.FindType("ulong");
-			return !_typeAnalyzer.CheckTypeMatching(typeSpec, new TypeSpec(ulongType), out _);
+			return typeSpec.Type.Name is "sbyte" or "short" or "int" or "long";
+		}
+
+		public bool IsUnsignedInteger(TypeSpec typeSpec)
+		{
+			return typeSpec.Type.Name is "byte" or "ushort" or "uint" or "ulong";
+		}
+
+		private bool CanApplyNumericBinaryOperation(TypeSpec left, TypeSpec right)
+		{
+			if (left.Type is FloatTypeDesc || right.Type is FloatTypeDesc)
+			{
+				if (left.Type is IntegerTypeDesc && !CanImplicitlyConvertIntegerToFloat(left, right))
+					return false;
+				if (right.Type is IntegerTypeDesc && !CanImplicitlyConvertIntegerToFloat(right, left))
+					return false;
+				return true;
+			}
+
+			return TryGetCommonIntegerType(left, right, out _);
+		}
+
+		private bool CanImplicitlyConvertIntegerToFloat(TypeSpec intType, TypeSpec floatType)
+		{
+			string i = intType.Type.Name;
+			string f = floatType.Type.Name == "double" ? "double" : "float";
+			if (f == "double")
+				return i is "byte" or "sbyte" or "short" or "ushort" or "int" or "uint";
+			return i is "byte" or "sbyte" or "short" or "ushort";
+		}
+
+		private TypeSpec GetCommonIntegerType(TypeSpec left, TypeSpec right)
+		{
+			TryGetCommonIntegerType(left, right, out var common);
+			return common;
+		}
+
+		private bool TryGetCommonIntegerType(TypeSpec left, TypeSpec right, out TypeSpec common)
+		{
+			string l = left.Type.Name;
+			string r = right.Type.Name;
+
+			if (l == "ulong" || r == "ulong")
+			{
+				if (l == "ulong" && r == "ulong") { common = left; return true; }
+				// ulong смешивается только с беззнаковыми типами.
+				string other = l == "ulong" ? r : l;
+				if (other is "byte" or "ushort" or "uint") { common = new TypeSpec(_membersFinder.FindType("ulong")); return true; }
+				common = left;
+				return false;
+			}
+
+			if (l == "long" || r == "long") { common = new TypeSpec(_membersFinder.FindType("long")); return true; }
+
+			if (l == "uint" || r == "uint")
+			{
+				string other = l == "uint" ? r : l;
+				if (other is "sbyte" or "short" or "int") { common = new TypeSpec(_membersFinder.FindType("long")); return true; }
+				common = new TypeSpec(_membersFinder.FindType("uint")); return true;
+			}
+
+			common = new TypeSpec(_membersFinder.FindType("int"));
+			return true;
 		}
 
 		public void ReportError(string message, PositionInSources pos)

@@ -456,7 +456,7 @@ namespace EvolZero.Generation
             return new SimpleValueAccessor(_builder.BuildLoad2(ToType(type), originalPointer), ToType(type));
         }
 
-        public IValueAccessor Sum(IValueAccessor a, IValueAccessor b)
+        public IValueAccessor Sum(IValueAccessor a, IValueAccessor b, bool signed)
         {
             var aValue = a.GetValue();
             var bValue = b.GetValue();
@@ -476,19 +476,19 @@ namespace EvolZero.Generation
             LLVMTypeRef intResultType = aType;
             if (aType.IntWidth < bType.IntWidth)
             {
-                aValue = _builder.BuildSExt(aValue, bType, "sext");
+                aValue = signed ? _builder.BuildSExt(aValue, bType, "sext") : _builder.BuildZExt(aValue, bType, "zext");
                 intResultType = bType;
             }
             else if (aType.IntWidth > bType.IntWidth)
             {
-                bValue = _builder.BuildSExt(bValue, aType, "sext");
+                bValue = signed ? _builder.BuildSExt(bValue, aType, "sext") : _builder.BuildZExt(bValue, aType, "zext");
             }
 
             LLVMValueRef xNew = _builder.BuildAdd(aValue, bValue);
             return new SimpleValueAccessor(xNew, intResultType);
         }
 
-        public IValueAccessor Mul(IValueAccessor a, IValueAccessor b)
+        public IValueAccessor Mul(IValueAccessor a, IValueAccessor b, bool signed)
         {
             var aValue = a.GetValue();
             var bValue = b.GetValue();
@@ -508,19 +508,19 @@ namespace EvolZero.Generation
             LLVMTypeRef intResultType = aType;
             if (aType.IntWidth < bType.IntWidth)
             {
-                aValue = _builder.BuildSExt(aValue, bType, "sext");
+                aValue = signed ? _builder.BuildSExt(aValue, bType, "sext") : _builder.BuildZExt(aValue, bType, "zext");
                 intResultType = bType;
             }
             else if (aType.IntWidth > bType.IntWidth)
             {
-                bValue = _builder.BuildSExt(bValue, aType, "sext");
+                bValue = signed ? _builder.BuildSExt(bValue, aType, "sext") : _builder.BuildZExt(bValue, aType, "zext");
             }
 
             LLVMValueRef xNew = _builder.BuildMul(aValue, bValue);
             return new SimpleValueAccessor(xNew, intResultType);
         }
 
-        public IValueAccessor Sub(IValueAccessor a, IValueAccessor b)
+        public IValueAccessor Sub(IValueAccessor a, IValueAccessor b, bool signed)
         {
             var aValue = a.GetValue();
             var bValue = b.GetValue();
@@ -540,12 +540,12 @@ namespace EvolZero.Generation
             LLVMTypeRef intResultType = aType;
             if (aType.IntWidth < bType.IntWidth)
             {
-                aValue = _builder.BuildSExt(aValue, bType, "sext");
+                aValue = signed ? _builder.BuildSExt(aValue, bType, "sext") : _builder.BuildZExt(aValue, bType, "zext");
                 intResultType = bType;
             }
             else if (aType.IntWidth > bType.IntWidth)
             {
-                bValue = _builder.BuildSExt(bValue, aType, "sext");
+                bValue = signed ? _builder.BuildSExt(bValue, aType, "sext") : _builder.BuildZExt(bValue, aType, "zext");
             }
 
             return new SimpleValueAccessor(_builder.BuildSub(aValue, bValue), intResultType);
@@ -571,12 +571,12 @@ namespace EvolZero.Generation
             LLVMTypeRef intResultType = aType;
             if (aType.IntWidth < bType.IntWidth)
             {
-                aValue = _builder.BuildSExt(aValue, bType, "sext");
+                aValue = signed ? _builder.BuildSExt(aValue, bType, "sext") : _builder.BuildZExt(aValue, bType, "zext");
                 intResultType = bType;
             }
             else if (aType.IntWidth > bType.IntWidth)
             {
-                bValue = _builder.BuildSExt(bValue, aType, "sext");
+                bValue = signed ? _builder.BuildSExt(bValue, aType, "sext") : _builder.BuildZExt(bValue, aType, "zext");
             }
 
             var div = signed ? _builder.BuildSDiv(aValue, bValue) : _builder.BuildUDiv(aValue, bValue);
@@ -773,6 +773,7 @@ namespace EvolZero.Generation
                 case BaseTypes.UInt:
                     return _context.Int32Type;
                 case BaseTypes.Long:
+                case BaseTypes.ULong:
                     return _context.Int64Type;
                 case BaseTypes.Float:
                     return _context.FloatType;

@@ -263,17 +263,19 @@ namespace EvolZero.Generation
 			IValueAccessor left = HandleExpression(expr.LeftExpression);
 			IValueAccessor right = HandleExpression(expr.RightExpression);
 
+			bool signedIntOp = expr.ResultTypeSpec.Type is not EvolZero.Core.MemebersModels.IntegerTypeDesc intType
+				|| (intType.Name != "ulong" && intType.Name != "uint" && intType.Name != "ushort" && intType.Name != "byte");
+
 			switch (expr.OperationType)
 			{
 				case BinaryOperation.Sum:
-					return _codeGenerator.Sum(left, right);
+					return _codeGenerator.Sum(left, right, signedIntOp);
 				case BinaryOperation.Sub:
-					return _codeGenerator.Sub(left, right);
+					return _codeGenerator.Sub(left, right, signedIntOp);
 				case BinaryOperation.Multiple:
-					return _codeGenerator.Mul(left, right);
+					return _codeGenerator.Mul(left, right, signedIntOp);
 				case BinaryOperation.Division:
-					bool signedDiv = expr.ResultTypeSpec.Type is EvolZero.Core.MemebersModels.IntegerTypeDesc intDesc && intDesc.Name != "ulong" && intDesc.Name != "uint" && intDesc.Name != "ushort" && intDesc.Name != "byte";
-					return _codeGenerator.Div(left, right, signedDiv);
+					return _codeGenerator.Div(left, right, signedIntOp);
 				case BinaryOperation.Assing:
 					_codeGenerator.Assign(left, right);
 					return right;

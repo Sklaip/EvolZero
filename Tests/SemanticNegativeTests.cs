@@ -118,5 +118,47 @@ public sealed class SemanticNegativeTests : IDisposable
 			_compiler, "SemanticNegative", "CE0204_CastDoubleToBool.cev", new ExpectedDiagnostic("CE0204", 6));
 	}
 
+	[Fact]
+	public void IntPlusFloatLossy_FailsWithCE0201()
+	{
+		TestAssertions.AssertCompilationFails(
+			_compiler, "SemanticNegative", "CE0201_IntPlusFloatLossy.cev", new ExpectedDiagnostic("CE0201", 7));
+	}
+
+	[Fact]
+	public void LongPlusDoubleLossy_FailsWithCE0201()
+	{
+		TestAssertions.AssertCompilationFails(
+			_compiler, "SemanticNegative", "CE0201_LongPlusDoubleLossy.cev", new ExpectedDiagnostic("CE0201", 7));
+	}
+
+	[Fact]
+	public void ULongPlusLong_FailsWithCE0201()
+	{
+		TestAssertions.AssertCompilationFails(
+			_compiler, "SemanticNegative", "CE0201_ULongPlusLong.cev", new ExpectedDiagnostic("CE0201", 7));
+	}
+
+	[Fact]
+	public void AssignIntToFloatLossy_FailsWithCE0201()
+	{
+		TestAssertions.AssertCompilationFails(
+			_compiler, "SemanticNegative", "CE0301_AssignIntToFloatLossy.cev", new ExpectedDiagnostic("CE0201", 6));
+	}
+
+	[Fact]
+	public void AssignLongToDoubleLossy_FailsWithCE0201()
+	{
+		TestAssertions.AssertCompilationFails(
+			_compiler, "SemanticNegative", "CE0301_AssignLongToDoubleLossy.cev", new ExpectedDiagnostic("CE0201", 6));
+	}
+
+	[Fact]
+	public void AssignDoubleToFloat_FailsWithCE0201()
+	{
+		TestAssertions.AssertCompilationFails(
+			_compiler, "SemanticNegative", "CE0301_AssignDoubleToFloat.cev", new ExpectedDiagnostic("CE0201", 6));
+	}
+
 	public void Dispose() => _compiler.Dispose();
 }

@@ -1,0 +1,8 @@
+namespace Program;
+
+int main()
+{
+	double a = 1.0;
+	float b = a;
+	return 0;
+}

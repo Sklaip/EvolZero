@@ -1,0 +1,94 @@
+namespace Program;
+
+extern infargs int printf(ref byte ptr);
+
+int main()
+{
+	// small-int promotion (byte + byte -> int)
+	byte ba = (byte)200;
+	byte bb = (byte)100;
+	int bsum = ba + bb;
+	printf(ref "%d\n", bsum);
+
+	short sa = (short)1000;
+	short sb = (short)2000;
+	int ssum = sa + sb;
+	printf(ref "%d\n", ssum);
+
+	ushort ua = (ushort)30000;
+	ushort ub = (ushort)30000;
+	int usum = ua + ub;
+	printf(ref "%d\n", usum);
+
+	sbyte sba = (sbyte)100;
+	sbyte sbb = (sbyte)20;
+	int sbsum = sba + sbb;
+	printf(ref "%d\n", sbsum);
+
+	// mixed signed/unsigned: int + uint -> long (C#-like)
+	int i = 10;
+	uint ui = (uint)20;
+	long mixIntUint = i + ui;
+	if (mixIntUint == (long)30) { printf(ref "1\n"); } else { printf(ref "0\n"); }
+
+	// unsigned comparisons/division
+	uint uBig = (uint)2000000000 + (uint)2000000000;
+	uint uSmall = (uint)1;
+	if (uBig > uSmall) { printf(ref "1\n"); } else { printf(ref "0\n"); }
+	uint udiv = uBig / (uint)2;
+	if (udiv == (uint)2000000000) { printf(ref "1\n"); } else { printf(ref "0\n"); }
+
+	// signed division / negative
+	int neg = 0 - 7;
+	int sdiv = neg / 2;
+	printf(ref "%d\n", sdiv);
+
+	// int/double allowed, float/double ops
+	int i2 = 2;
+	double d = 7.5;
+	double mixed = d + i2;
+	printf(ref "%.2f\n", mixed);
+
+	float fa = (float)1.5;
+	float fb = (float)2.25;
+	float fsum = fa + fb;
+	printf(ref "%.2f\n", (double)fsum);
+
+	float ff = (float)1.5;
+	double dd = 2.25;
+	double fd = ff + dd;
+	printf(ref "%.2f\n", fd);
+
+	// explicit casts and float/double lossless conversions
+	int truncated = (int)7.9;
+	printf(ref "%d\n", truncated);
+
+	double fromInt = (double)3;
+	printf(ref "%.2f\n", fromInt);
+
+	float fromShort = (short)7;
+	printf(ref "%.2f\n", (double)fromShort);
+
+	double fromFloat = (float)1.25;
+	printf(ref "%.2f\n", fromFloat);
+
+	// comparisons
+	if ((double)1 == 1) { printf(ref "1\n"); } else { printf(ref "0\n"); }
+	if (1.5 > 1.0) { printf(ref "1\n"); } else { printf(ref "0\n"); }
+	int neg1 = 0 - 1;
+	if (neg1 < 2) { printf(ref "1\n"); } else { printf(ref "0\n"); }
+
+	// explicit narrowing cast
+	int big = 300;
+	byte narrowed = (byte)big;
+	int narrowedInt = (int)narrowed;
+	printf(ref "%d\n", narrowedInt);
+
+	// long + int
+	long l = (long)100;
+	int ii = 23;
+	long lsum = l + ii;
+	if (lsum == (long)123) { printf(ref "1\n"); } else { printf(ref "0\n"); }
+
+	return 0;
+}

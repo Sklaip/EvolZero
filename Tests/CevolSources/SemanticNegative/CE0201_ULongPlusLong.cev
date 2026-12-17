@@ -1,0 +1,9 @@
+namespace Program;
+
+int main()
+{
+	ulong a = (ulong)1;
+	long b = (long)2;
+	ulong c = a + b;
+	return 0;
+}

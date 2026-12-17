@@ -172,29 +172,27 @@ namespace EvolZero
 			types["long"] = new IntegerTypeDesc("long");
 			baseTypesRefs[types["long"]] = codeGenerator.GetType(BaseTypes.Long);
 			types["sbyte"] = new IntegerTypeDesc("sbyte");
-			baseTypesRefs[types["sbyte"]] = codeGenerator.GetType(BaseTypes.Byte);
+			baseTypesRefs[types["sbyte"]] = codeGenerator.GetType(BaseTypes.SByte);
 			types["ushort"] = new IntegerTypeDesc("ushort");
-			baseTypesRefs[types["ushort"]] = codeGenerator.GetType(BaseTypes.Short);
+			baseTypesRefs[types["ushort"]] = codeGenerator.GetType(BaseTypes.UShort);
 			types["uint"] = new IntegerTypeDesc("uint");
-			baseTypesRefs[types["uint"]] = codeGenerator.GetType(BaseTypes.Int);
-			types["ulong"] = new IntegerTypeDesc("long");
-			baseTypesRefs[types["ulong"]] = codeGenerator.GetType(BaseTypes.Long);
+			baseTypesRefs[types["uint"]] = codeGenerator.GetType(BaseTypes.UInt);
+			types["ulong"] = new IntegerTypeDesc("ulong");
+			baseTypesRefs[types["ulong"]] = codeGenerator.GetType(BaseTypes.ULong);
 			types["float"] = new FloatTypeDesc("float");
 			baseTypesRefs[types["float"]] = codeGenerator.GetType(BaseTypes.Float);
 			types["double"] = new FloatTypeDesc("double");
 			baseTypesRefs[types["double"]] = codeGenerator.GetType(BaseTypes.Double);
 
-			types["short"].CanExpandedTo.Add(types["int"]);
-			types["sbyte"].CanExpandedTo.Add(types["short"]);
-
-			types["ushort"].CanExpandedTo.AddRange(types["uint"], types["int"]);
-			types["byte"].CanExpandedTo.AddRange(types["short"], types["ushort"]);
-
-			types["int"].CanExpandedTo.AddRange(types["long"], types["float"]);
-			types["uint"].CanExpandedTo.AddRange(types["long"], types["ulong"], types["float"]);
-
-			types["long"].CanExpandedTo.Add(types["double"]);
-			types["ulong"].CanExpandedTo.AddRange(types["double"]);
+			// Неявные расширения без потери точности/диапазона (строже C# для int/long->float/double где теряется точность).
+			types["byte"].CanExpandedTo.AddRange(types["short"], types["ushort"], types["int"], types["uint"], types["long"], types["ulong"], types["float"], types["double"]);
+			types["sbyte"].CanExpandedTo.AddRange(types["short"], types["int"], types["long"], types["float"], types["double"]);
+			types["short"].CanExpandedTo.AddRange(types["int"], types["long"], types["float"], types["double"]);
+			types["ushort"].CanExpandedTo.AddRange(types["int"], types["uint"], types["long"], types["ulong"], types["float"], types["double"]);
+			types["int"].CanExpandedTo.AddRange(types["long"], types["double"]);
+			types["uint"].CanExpandedTo.AddRange(types["long"], types["ulong"], types["double"]);
+			types["long"].CanExpandedTo.AddRange();
+			types["ulong"].CanExpandedTo.AddRange();
 			types["float"].CanExpandedTo.Add(types["double"]);
 
 			types[AnonymousObjectTypeDesc.TYPE_NAME] = new AnonymousObjectTypeDesc();
