@@ -268,6 +268,7 @@ namespace EvolZero.Parsing
 				{
 					//такой класс уже существует
 					throw new NotImplementedException();
+					//_errorsBag.AddError("Semantic", "M001", $"Класс {currentClass.Name} уже существует.", currentClass.po);
 				}
 
 				var generics = new List<GenericParamDesc>();

@@ -1,0 +1,55 @@
+namespace Program;
+
+extern infargs int printf(ref byte ptr);
+extern infargs int scanf(ref byte ptr);
+
+class IntValueWrapper
+{
+	public int Value; 
+
+	public ctor(int value)
+	{
+		Value = value;
+	}
+
+	public dtor()
+	{
+		printf(ref "[dtor] IntValueWrapper(%d)\n", Value);
+	}
+}
+
+void PrintfArrayValues(ref refo[3] IntValueWrapper array)
+{
+	int value0 = array[0].Value;
+	printf(ref "value0: %d\n", value0);
+
+	int value1 = array[1].Value;
+	printf(ref "value1: %d\n", value1);
+
+	int value2 = array[2].Value;
+	printf(ref "value2: %d\n", value2);
+}
+
+
+int main()
+{
+	int testNum = 0;
+   	scanf(ref "%d", loc testNum);
+
+	refo refo[3] IntValueWrapper array = new refo[3] IntValueWrapper
+	{
+		new IntValueWrapper(testNum),
+		new IntValueWrapper(testNum + 1),
+		new IntValueWrapper(testNum + 2)
+	};
+
+	PrintfArrayValues(ref array);
+
+	printf(ref "CHANGE SECOND\n");
+	ref IntValueWrapper secondValue = array[1];
+	secondValue.Value = testNum * 2;
+
+	PrintfArrayValues(ref array);
+
+	return 0;
+}

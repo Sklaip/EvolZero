@@ -169,6 +169,32 @@ public sealed class CompilerTest : IDisposable
 		Assert.Equal(expectedLines, actualLines);
 	}
 
+	[Theory]
+	[InlineData(10, "value0: 10\nvalue1: 11\nvalue2: 12\nCHANGE SECOND\nvalue0: 10\nvalue1: 20\nvalue2: 12\n[dtor] IntValueWrapper(10)\n[dtor] IntValueWrapper(20)\n[dtor] IntValueWrapper(12)")]
+	[InlineData(1, "value0: 1\nvalue1: 2\nvalue2: 3\nCHANGE SECOND\nvalue0: 1\nvalue1: 2\nvalue2: 3\n[dtor] IntValueWrapper(1)\n[dtor] IntValueWrapper(2)\n[dtor] IntValueWrapper(3)")]
+	[InlineData(15, "value0: 15\nvalue1: 16\nvalue2: 17\nCHANGE SECOND\nvalue0: 15\nvalue1: 30\nvalue2: 17\n[dtor] IntValueWrapper(15)\n[dtor] IntValueWrapper(30)\n[dtor] IntValueWrapper(17)")]
+	public void RefArrayOfObjectsTest_PrintsExpectedOutput(int input, string expectedOutput)
+	{
+		string exePath = _compiler.Compile("Compiler", ["RefArrayOfObjectsTest.cev"]);
+
+		var result = ExecutableRunner.Run(
+			exePath,
+			workingDirectory: _compiler.WorkDir,
+			standardInput: input + "\n");
+
+		Assert.False(result.TimedOut, "Программа превысила таймаут.");
+		Assert.Equal(0, result.ExitCode);
+
+		var actualLines = result.StandardOutput
+			.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries)
+			.ToArray();
+		var expectedLines = expectedOutput
+			.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries)
+			.ToArray();
+
+		Assert.Equal(expectedLines, actualLines);
+	}
+
 
 	public void Dispose()
 	{
