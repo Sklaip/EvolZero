@@ -136,6 +136,7 @@ namespace EvolZero.Core.Analysis.Semantic
 
 		protected override void HandleFunctionalBlock<TBlock>(TBlock statement)
 		{
+			if (statement.BlockDesc.IsUnsafe) return;
 			base.HandleFunctionalBlock(statement);
 
 			_currentBlocks = new();

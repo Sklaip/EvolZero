@@ -16,13 +16,15 @@ namespace EvolZero.Core
 		private Dictionary<TypeApplication, ITypeRef> _typesList;
 
 		private Dictionary<IFunctionalBlockDesc, Dictionary<TypeApplication, (IFuncRefData refData, TypeSpec[] configuredArgs)>> _classMembersList = new();
-		private Dictionary<IFunctionalBlockDesc, IFuncRefData> _singleFunctions = new();
+		private Dictionary<IFunctionalBlockDesc, IFuncRefData> _singleFunctions;
 
-		public MembersRefsManager(IPlatformTypesProvider typesProvider, ISignaturesGenerator signaturesGenerator, MembersTable table, Dictionary<TypeDesc, ITypeRef> baseTypes)
+		public MembersRefsManager(IPlatformTypesProvider typesProvider, ISignaturesGenerator signaturesGenerator, MembersTable table, 
+			Dictionary<TypeDesc, ITypeRef> baseTypes, IReadOnlyDictionary<IFunctionalBlockDesc, IFuncRefData> baseFunctions)
 		{
 			_typesProvider = typesProvider;
 			_signaturesGenerator = signaturesGenerator;
 			_typesList = baseTypes.Select(x => (new TypeApplication(x.Key), x.Value)).ToDictionary();
+			_singleFunctions = new Dictionary<IFunctionalBlockDesc, IFuncRefData>(baseFunctions);
 
 			foreach (var type in table.Types.Values)
 			{
@@ -55,6 +57,7 @@ namespace EvolZero.Core
 		{
 			foreach (var func in functions)
 			{
+				if (_singleFunctions.TryGetValue(func, out var value) && value is not FuncRefDataStub) continue;
 				_singleFunctions[func] = _funcStub;
 			}
 		}
@@ -220,6 +223,7 @@ namespace EvolZero.Core
 
 			foreach (var func in _singleFunctions.Keys.ToArray())
 			{
+				if (_singleFunctions.TryGetValue(func, out var value) && value is not FuncRefDataStub) continue;
 				var funcRef = _signaturesGenerator.CreateFunctionSiganture(func, GetRealTypeRef, source => source);
 				_singleFunctions[func] = funcRef;
 			}

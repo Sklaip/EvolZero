@@ -8,6 +8,7 @@ using EvolZero.Core.MemebersModels;
 using EvolZero.Generation;
 using EvolZero.Parsing;
 using LLVMSharp.Interop;
+using System.Reflection.Emit;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -70,8 +71,9 @@ namespace EvolZero
 			var typesProvider = new PlatformTypesProvider(codeGenerator);
 
 			var baseTypesRefs = new Dictionary<TypeDesc, ITypeRef>();
+			var baseFunctions = new Dictionary<IFunctionalBlockDesc, IFuncRefData>();
 
-			var globalMembersTable = BuildBaseMembersTable(codeGenerator, baseTypesRefs);
+			var globalMembersTable = BuildBaseMembersTable(codeGenerator, baseTypesRefs, baseFunctions);
             var globalTypesList = new Dictionary<string, TypeDesc>(globalMembersTable.Types);
 
 
@@ -119,7 +121,8 @@ namespace EvolZero
                 }
             }
 
-			var refsManager = new MembersRefsManager(typesProvider, new SignaturesGenerator(codeGenerator), globalMembersTable, baseTypesRefs);
+			var signsGen = new SignaturesGenerator(codeGenerator);
+			var refsManager = new MembersRefsManager(typesProvider, signsGen, globalMembersTable, baseTypesRefs, baseFunctions);
 
 			foreach (var unit in units)
             {
@@ -156,7 +159,8 @@ namespace EvolZero
             }
         }
 
-        private MembersTable BuildBaseMembersTable(CodeGenerator codeGenerator, Dictionary<TypeDesc, ITypeRef> baseTypesRefs)
+        private MembersTable BuildBaseMembersTable(CodeGenerator codeGenerator, Dictionary<TypeDesc, ITypeRef> baseTypesRefs,
+			Dictionary<IFunctionalBlockDesc, IFuncRefData> baseFunctions)
         {
             var types = new Dictionary<string, TypeDesc>();
             types["void"] = new TypeDesc("void");
@@ -204,10 +208,15 @@ namespace EvolZero
 			var sizeType = new TypeSpec(types["ulong"]);
 			var voidType = new TypeSpec(types["void"]);
 
-			functions["malloc"] = [new FuncDesc(ponterToByte, "malloc", [new Argument(sizeType, "size")], false, AccessModifier.Public, [], true)];
-			functions["free"] = [new FuncDesc(voidType, "free", [new Argument(ponterToByte, "ptr")], false, AccessModifier.Public, [], true)];
+			var mallocFunc = new FuncDesc(ponterToByte, "malloc", [new Argument(sizeType, "size")], false, AccessModifier.Public, [], true);
+			functions["malloc"] = [mallocFunc];
+			var freeFunc = new FuncDesc(voidType, "free", [new Argument(ponterToByte, "ptr")], false, AccessModifier.Public, [], true);
+			functions["free"] = [freeFunc];
 
-			return new MembersTable([], types);
+			baseFunctions[mallocFunc] = codeGenerator. DeclareMalloc().Refs;
+			baseFunctions[freeFunc] = codeGenerator.DeclareFree().Refs;
+
+			return new MembersTable(functions, types);
         }
 
         private unsafe CodeGenerator BuildCodeGenerator(string moduleName)
@@ -233,8 +242,6 @@ namespace EvolZero
             module.DataLayout = dataLayoutString;
 
             var generator = new CodeGenerator(context, module);
-			generator.DeclareFree();
-			generator.DeclareMalloc();
 
 			return generator;
 

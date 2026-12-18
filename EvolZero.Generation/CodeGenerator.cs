@@ -161,14 +161,16 @@ namespace EvolZero.Generation
 
         public FuncAccessData DeclareMalloc()
         {
+			// TODO: это платформозависимый код
             _mallocType = LLVMTypeRef.CreateFunction(GetPointerType(), new[] { _context.Int64Type }, false);
             _mallocFunc = _module.AddFunction("malloc", _mallocType);
 
             return new FuncAccessData(null, new FuncRefData // TODO: че-то с нулом придумать
             {
                 FuncRef = _mallocFunc,
-                TypeRef = _mallocType
-            });
+                TypeRef = _mallocType,
+				ArgumentsTypes = [_context.Int64Type]
+			});
         }
 
         public FuncAccessData DeclareFree()
@@ -179,8 +181,9 @@ namespace EvolZero.Generation
             return new FuncAccessData(null, new FuncRefData // TODO: че-то с нулом придумать
             {
                 FuncRef = _freeFunc,
-                TypeRef = _freeType
-            });
+                TypeRef = _freeType,
+				ArgumentsTypes = [GetPointerType()]
+			});
         }
 
         public IValueAccessor GetTypeSize(ITypeRef type)

@@ -241,7 +241,9 @@ namespace EvolZero.LSP
                 }
             }
 
-			var refsManager = new MembersRefsManager(new TypesProviderStub(), new SignaturesGenerator(codeGenerator), globalMembersTable, baseTypesRefs);
+			var signsGen = new SignaturesGenerator(codeGenerator);
+			var refsManager = new MembersRefsManager(new TypesProviderStub(), signsGen, globalMembersTable, baseTypesRefs, 
+				new Dictionary<IFunctionalBlockDesc, IFuncRefData>());
 
 			foreach (var unit in units)
             {
