@@ -11,13 +11,11 @@ namespace EvolZero.Generation
 	{
 		private CodeGenerator _codeGenerator = null!;
 		private readonly MembersRefsManager _refsManager;
-		private PlatformTypesProvider _typesProvider = null!;
 
 		public Emitter(CodeGenerator codeGenerator, MembersRefsManager refsManager)
 		{
 			_codeGenerator = codeGenerator;
 			_refsManager = refsManager;
-			_typesProvider = new PlatformTypesProvider(codeGenerator);
 		}
 
 		private TypeDesc? _currentClass = null;
@@ -173,8 +171,10 @@ namespace EvolZero.Generation
 
 		protected override void HandleWhileStatement(WhileStatement statement)
 		{
+			_codeGenerator.CreateWhileBlock();
+
 			var condition = HandleExpression(statement.Condition);
-			_codeGenerator.CreateWhileBlock(condition);
+			_codeGenerator.SetWhileCondition(condition);
 
 			foreach (var child in statement.Childs)
 			{
@@ -260,6 +260,11 @@ namespace EvolZero.Generation
 
 		protected override IValueAccessor SimpleBinaryOperationHandle(SimpleBinaryOperationExpression expr)
 		{
+			if (expr.OperationType == BinaryOperation.LogicalAnd)
+			{
+				return LogicalAnd(expr);
+			}
+
 			IValueAccessor left = HandleExpression(expr.LeftExpression);
 			IValueAccessor right = HandleExpression(expr.RightExpression);
 
@@ -291,6 +296,35 @@ namespace EvolZero.Generation
 					throw new NotImplementedException();
 			}
 		}
+
+		protected IValueAccessor LogicalAnd(SimpleBinaryOperationExpression expr)
+		{
+			string baseName = $"temp_var";
+			string name = baseName;
+
+			int i = 0;
+			while (_functionLocalVariables.ContainsKey(name))
+			{
+				name = $"{baseName}_{i}";
+				i++;
+			}
+
+			var varAccessor = _codeGenerator.CreateVar(name, GetActualTypeRef(expr.ResultTypeSpec));
+			_functionLocalVariables[name] = varAccessor;
+
+			IValueAccessor left = HandleExpression(expr.LeftExpression);
+			_codeGenerator.Assign(varAccessor, left);
+
+			_codeGenerator.CreateIfBlock(varAccessor, false);
+			IValueAccessor right = HandleExpression(expr.RightExpression);
+			_codeGenerator.Assign(varAccessor, right);
+
+
+			_codeGenerator.EndIfBlock();
+
+			return varAccessor;
+		}
+
 
 		protected override IValueAccessor Exchange(ExchangeExpression expr)
 		{

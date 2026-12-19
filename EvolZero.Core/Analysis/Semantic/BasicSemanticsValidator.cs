@@ -753,6 +753,9 @@ namespace EvolZero.Core.Analysis.Semantic
 			return ReferenceEquals(t, ByteType) || ReferenceEquals(t, UShortType) || ReferenceEquals(t, UIntType) || ReferenceEquals(t, ULongType);
 		}
 
+		/// <summary>
+		/// Проверяет если тип числа меньше чем int (то есть byte, sbyte, short, ushort)
+		/// </summary>
 		public bool IsSmallInteger(TypeSpec typeSpec)
 		{
 			var t = typeSpec.Type;
@@ -777,33 +780,48 @@ namespace EvolZero.Core.Analysis.Semantic
 		{
 			var i = intType.Type;
 			var f = floatType.Type;
+
+			// если это double, то к нему не явно могут быть приведены byte, sbyte, short, ushort, int, uint
 			if (ReferenceEquals(f, DoubleType))
+			{
 				return ReferenceEquals(i, ByteType) || ReferenceEquals(i, SByteType) || ReferenceEquals(i, ShortType)
 					|| ReferenceEquals(i, UShortType) || ReferenceEquals(i, IntType) || ReferenceEquals(i, UIntType);
+			}
+
+			// если это float, то к нему неявно могут быть приведены byte, sbyte, short, ushort
 			if (ReferenceEquals(f, FloatType))
+			{
 				return ReferenceEquals(i, ByteType) || ReferenceEquals(i, SByteType) || ReferenceEquals(i, ShortType) || ReferenceEquals(i, UShortType);
+			}				
+
 			return false;
 		}
 
 		public TypeSpec GetCommonNumericType(TypeSpec left, TypeSpec right)
 		{
+			// если один из типов число с плавающей точкой
 			if (left.Type is FloatTypeDesc || right.Type is FloatTypeDesc)
 			{
+				//если второй тип это целое число, то проверяем может ли оно быть неявно приведено к первому числу (которое с плавающей точкой) 
 				if (left.Type is IntegerTypeDesc && !CanImplicitlyConvertIntegerToFloat(left, right))
 					return left;
 				if (right.Type is IntegerTypeDesc && !CanImplicitlyConvertIntegerToFloat(right, left))
 					return left;
 
+				//если второй тип это double, то возвращаем double
 				if (ReferenceEquals(left.Type, DoubleType) || ReferenceEquals(right.Type, DoubleType))
 					return new TypeSpec(DoubleType);
+
 				return new TypeSpec(FloatType);
 			}
 
+			// если числа одинаковы: если они меньше чем int, то результатом делаем int, иначе оставляем тип как был
 			if (left.Equals(right))
 				return IsSmallInteger(left) ? new TypeSpec(IntType) : left;
 
 			if (TryGetCommonIntegerType(left, right, out var common))
 				return common;
+
 			return left;
 		}
 
@@ -818,33 +836,53 @@ namespace EvolZero.Core.Analysis.Semantic
 			var l = left.Type;
 			var r = right.Type;
 
+			// если один из типов ulong
 			if (ReferenceEquals(l, ULongType) || ReferenceEquals(r, ULongType))
 			{
-				if (ReferenceEquals(l, ULongType) && ReferenceEquals(r, ULongType)) { common = left; return true; }
+				// если оба ulong, то возвращаем ulong
+				if (ReferenceEquals(l, ULongType) && ReferenceEquals(r, ULongType)) 
+				{ 
+					common = left; 
+					return true; 
+				}
+
+				// если второй тип byte, ushort, uint (беззнаковый) то возвращаем ulong
 				var other = ReferenceEquals(l, ULongType) ? r : l;
 				if (ReferenceEquals(other, ByteType) || ReferenceEquals(other, UShortType) || ReferenceEquals(other, UIntType))
 				{
 					common = new TypeSpec(ULongType);
 					return true;
 				}
+
+				// общий тип не может быть выведен, на похуй возвращаем левый тип и false
 				common = left;
 				return false;
 			}
 
-			if (ReferenceEquals(l, LongType) || ReferenceEquals(r, LongType)) { common = new TypeSpec(LongType); return true; }
+			//если один из типов long, то возвращаем long
+			if (ReferenceEquals(l, LongType) || ReferenceEquals(r, LongType)) 
+			{ 
+				common = new TypeSpec(LongType); 
+				return true; 
+			}
 
+			//если один из типов uint
 			if (ReferenceEquals(l, UIntType) || ReferenceEquals(r, UIntType))
 			{
+				//если другой тип sbyte, short или int (знаковый), то возвращаем long
 				var other = ReferenceEquals(l, UIntType) ? r : l;
 				if (ReferenceEquals(other, SByteType) || ReferenceEquals(other, ShortType) || ReferenceEquals(other, IntType))
 				{
 					common = new TypeSpec(LongType);
 					return true;
 				}
+
+				// другой тип byte, ushort, uint (беззнаковый), возвращаем uint
 				common = new TypeSpec(UIntType);
 				return true;
 			}
 
+			//в иных случаях просто возвращаем int
 			common = new TypeSpec(IntType);
 			return true;
 		}

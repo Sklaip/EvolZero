@@ -734,7 +734,7 @@ namespace EvolZero.Core.Analysis
 				return new StubForErrorExpression(CurrentPosition);
 			}
 
-			var resultType = GetCommonNumericType(leftAccessor.ResultTypeSpec, rightAccessor.ResultTypeSpec);
+			var resultType = _semanticsValidator.GetCommonNumericType(leftAccessor.ResultTypeSpec, rightAccessor.ResultTypeSpec);
 			leftAccessor = ImplicitIntExtenssion(leftAccessor, resultType);
 			rightAccessor = ImplicitIntExtenssion(rightAccessor, resultType);
 
@@ -761,7 +761,7 @@ namespace EvolZero.Core.Analysis
 				return new StubForErrorExpression(CurrentPosition);
 			}
 
-			var commonType = GetCommonNumericType(leftAccessor.ResultTypeSpec, rightAccessor.ResultTypeSpec);
+			var commonType = _semanticsValidator.GetCommonNumericType(leftAccessor.ResultTypeSpec, rightAccessor.ResultTypeSpec);
 			leftAccessor = ImplicitIntExtenssion(leftAccessor, commonType);
 			rightAccessor = ImplicitIntExtenssion(rightAccessor, commonType);
 
@@ -1184,10 +1184,6 @@ namespace EvolZero.Core.Analysis
 			return first;
 		}
 
-		private TypeSpec GetCommonNumericType(TypeSpec first, TypeSpec second)
-		{
-			return _semanticsValidator.GetCommonNumericType(first, second);
-		}
 
 		private bool CheckStubForError(params Expression[] expressions)
 		{

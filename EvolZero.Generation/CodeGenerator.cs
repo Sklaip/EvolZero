@@ -207,7 +207,7 @@ namespace EvolZero.Generation
 
         public IValueAccessor LogicalAnd(IValueAccessor firstOperation, IValueAccessor secondOperation)
         {
-            return new LogicalOperationAccessor(() =>
+			return new LogicalOperationAccessor(() =>
             {
                 var func = CurrentFunction;
 
@@ -303,24 +303,35 @@ namespace EvolZero.Generation
             _builder.PositionAtEnd(elseBlock);
         }
 
-        public void CreateWhileBlock(IValueAccessor condition)
+        public void CreateWhileBlock()
         {
             if (_currentFunction == null) throw new NotImplementedException();
             var func = _currentFunction.Value;
 
             LLVMBasicBlockRef conditionBlock = _context.AppendBasicBlock(func, "while.condition");
-            LLVMBasicBlockRef bodyBlock = _context.AppendBasicBlock(func, "while.body");
-            LLVMBasicBlockRef endBlock = _context.AppendBasicBlock(func, "while.merge");
 
             _builder.BuildBr(conditionBlock);
             _builder.PositionAtEnd(conditionBlock);
 
-            _builder.BuildCondBr(condition.GetValue(), bodyBlock, endBlock);
-            _builder.PositionAtEnd(bodyBlock);
-
-            _activeBlocks.Push(endBlock);
-            _activeBlocks.Push(conditionBlock);
+			_activeBlocks.Push(conditionBlock);	
         }
+
+		public void SetWhileCondition(IValueAccessor condition)
+		{
+			if (_currentFunction == null) throw new NotImplementedException();
+			var func = _currentFunction.Value;
+
+			var conditionBlock = _activeBlocks.Pop();
+
+			LLVMBasicBlockRef whileBodyBlock = _context.AppendBasicBlock(func, "while.body");
+			LLVMBasicBlockRef whileEndBlock = _context.AppendBasicBlock(func, "while.merge");
+
+			_builder.BuildCondBr(condition.GetValue(), whileBodyBlock, whileEndBlock);
+			_builder.PositionAtEnd(whileBodyBlock);
+
+			_activeBlocks.Push(whileEndBlock);
+			_activeBlocks.Push(conditionBlock);
+		}
 
         public void EndWhileBlock()
         {
