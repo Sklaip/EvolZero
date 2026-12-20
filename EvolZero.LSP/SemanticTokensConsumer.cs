@@ -1,4 +1,5 @@
 ﻿using EvolZero.Core;
+using EvolZero.Core.Services;
 using System.Collections.Concurrent;
 
 namespace EvolZero.LSP

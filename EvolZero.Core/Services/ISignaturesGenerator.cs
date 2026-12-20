@@ -1,7 +1,6 @@
-﻿using EvolZero.Core;
-using EvolZero.Core.MemebersModels;
+﻿using EvolZero.Core.MemebersModels;
 
-namespace EvolZero.Core
+namespace EvolZero.Core.Services
 {
 	public interface ISignaturesGenerator
 	{

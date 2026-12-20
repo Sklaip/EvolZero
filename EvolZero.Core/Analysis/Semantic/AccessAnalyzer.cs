@@ -1,7 +1,7 @@
-﻿using EvolZero.Core;
-using EvolZero.Core.LogicModels.Expressions;
+﻿using EvolZero.Core.LogicModels.Expressions;
 using EvolZero.Core.LogicModels.Statements;
 using EvolZero.Core.MemebersModels;
+using EvolZero.Core.Services;
 using System;
 using System.Collections.Generic;
 using System.Text;

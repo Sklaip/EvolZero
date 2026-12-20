@@ -1,5 +1,5 @@
-﻿using EvolZero.Core;
-using EvolZero.Core.MemebersModels;
+﻿using EvolZero.Core.MemebersModels;
+using EvolZero.Core.Services;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;

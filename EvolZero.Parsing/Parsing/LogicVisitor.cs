@@ -7,6 +7,7 @@ using EvolZero.Core.Analysis.Semantic;
 using EvolZero.Core.LogicModels.Expressions;
 using EvolZero.Core.LogicModels.Statements;
 using EvolZero.Core.MemebersModels;
+using EvolZero.Core.Services;
 using EvolZero.Parsing.Models;
 using System.Numerics;
 using static CEvolParser;

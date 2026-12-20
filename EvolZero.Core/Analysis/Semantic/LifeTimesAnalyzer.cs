@@ -1,6 +1,7 @@
 ﻿using EvolZero.Core.LogicModels.Expressions;
 using EvolZero.Core.LogicModels.Statements;
 using EvolZero.Core.MemebersModels;
+using EvolZero.Core.Services;
 using System.Reflection;
 
 namespace EvolZero.Core.Analysis.Semantic

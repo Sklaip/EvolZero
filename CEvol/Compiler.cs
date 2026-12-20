@@ -5,6 +5,7 @@ using EvolZero.Core.Analysis;
 using EvolZero.Core.Analysis.Semantic;
 using EvolZero.Core.LogicModels.Statements;
 using EvolZero.Core.MemebersModels;
+using EvolZero.Core.Services;
 using EvolZero.Generation;
 using EvolZero.Parsing;
 using LLVMSharp.Interop;

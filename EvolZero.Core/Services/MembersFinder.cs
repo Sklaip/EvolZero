@@ -1,6 +1,6 @@
 ﻿using EvolZero.Core.MemebersModels;
 
-namespace EvolZero.Core
+namespace EvolZero.Core.Services
 {
 	public class MembersFinder
 	{

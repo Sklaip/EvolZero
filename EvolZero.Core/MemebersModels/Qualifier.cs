@@ -1,4 +1,6 @@
-﻿namespace EvolZero.Core.MemebersModels
+﻿using EvolZero.Core.Services;
+
+namespace EvolZero.Core.MemebersModels
 {
 	public abstract class Qualifier
 	{

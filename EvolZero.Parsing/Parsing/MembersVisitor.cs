@@ -2,6 +2,7 @@
 using Antlr4.Runtime.Misc;
 using EvolZero.Core;
 using EvolZero.Core.MemebersModels;
+using EvolZero.Core.Services;
 using EvolZero.Parsing.Models;
 using static CEvolParser;
 

@@ -5,6 +5,7 @@ using EvolZero.Core.Analysis;
 using EvolZero.Core.Analysis.Semantic;
 using EvolZero.Core.LogicModels.Statements;
 using EvolZero.Core.MemebersModels;
+using EvolZero.Core.Services;
 using EvolZero.Generation;
 using EvolZero.Parsing;
 using EvolZero.Parsing.Parsing;
@@ -59,7 +60,7 @@ namespace EvolZero.LSP
             return diagnostics;
         }
 
-        public IReadOnlyList<(PositionInSources pos, Core.SemanticTokenType tokenType)> GetPositions(DocumentUri file)
+        public IReadOnlyList<(PositionInSources pos, Core.Services.SemanticTokenType tokenType)> GetPositions(DocumentUri file)
         {
             return _tokensConsumer.GetPositions(file.ToString());
         }
@@ -162,7 +163,7 @@ namespace EvolZero.LSP
                 foreach (var comment in commentPositions)
                 {
                     _tokensConsumer.Push(new PositionInSources(filePath, comment.Line,
-                        comment.Column, comment.End), Core.SemanticTokenType.Comment);
+                        comment.Column, comment.End), Core.Services.SemanticTokenType.Comment);
                 }
 
                 var parser = new CEvolParser(tokenStream);

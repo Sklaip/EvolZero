@@ -1,5 +1,4 @@
-﻿
-namespace EvolZero.Core
+﻿namespace EvolZero.Core.Services
 {
     public interface ICodeGenerator
     {

@@ -1,5 +1,4 @@
 ﻿using Antlr4.Runtime;
-using EvolZero.Core;
 using Microsoft.Extensions.Logging;
 using Newtonsoft.Json.Linq;
 using OmniSharp.Extensions.LanguageServer.Protocol;
@@ -7,7 +6,7 @@ using OmniSharp.Extensions.LanguageServer.Protocol.Client.Capabilities;
 using OmniSharp.Extensions.LanguageServer.Protocol.Document;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using OmmniSemanticTokenType = OmniSharp.Extensions.LanguageServer.Protocol.Models.SemanticTokenType;
-using SemanticTokenType = EvolZero.Core.SemanticTokenType;
+using SemanticTokenType = EvolZero.Core.Services.SemanticTokenType;
 
 
 namespace EvolZero.LSP

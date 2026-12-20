@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Text;
 
-namespace EvolZero.Core
+namespace EvolZero.Core.Services
 {
     public interface ISemanticTokensConsumer
     {
