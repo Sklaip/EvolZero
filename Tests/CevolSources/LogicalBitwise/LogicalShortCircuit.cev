@@ -1,0 +1,76 @@
+namespace Program;
+
+extern infargs int printf(ref byte ptr);
+extern infargs int scanf(ref byte ptr);
+
+bool t(int id, int pivot)
+{
+	printf(ref "%d\n", id);
+	return id > pivot;
+}
+
+bool f(int id, int pivot)
+{
+	printf(ref "%d\n", id);
+	return id <= pivot;
+}
+
+int main()
+{
+	int pivot = 0;
+	scanf(ref "%d", loc pivot);
+
+	if (f(1, pivot) && t(2, pivot)) { printf(ref "R1\n"); } else { printf(ref "R0\n"); }
+	if (t(3, pivot) && f(4, pivot)) { printf(ref "R1\n"); } else { printf(ref "R0\n"); }
+	if (t(5, pivot) && t(6, pivot)) { printf(ref "R1\n"); } else { printf(ref "R0\n"); }
+	if (f(7, pivot) && t(8, pivot) && t(9, pivot)) { printf(ref "R1\n"); } else { printf(ref "R0\n"); }
+
+	if (t(10, pivot) || t(11, pivot)) { printf(ref "R1\n"); } else { printf(ref "R0\n"); }
+	if (f(12, pivot) || t(13, pivot)) { printf(ref "R1\n"); } else { printf(ref "R0\n"); }
+	if (f(14, pivot) || f(15, pivot)) { printf(ref "R1\n"); } else { printf(ref "R0\n"); }
+	if (t(16, pivot) || f(17, pivot) || t(18, pivot)) { printf(ref "R1\n"); } else { printf(ref "R0\n"); }
+
+	if (f(19, pivot) && t(20, pivot) || t(21, pivot)) { printf(ref "R1\n"); } else { printf(ref "R0\n"); }
+	if (t(22, pivot) || f(23, pivot) && f(24, pivot)) { printf(ref "R1\n"); } else { printf(ref "R0\n"); }
+
+	int i = 0;
+	while (i < 3 && t(100 + i, pivot))
+	{
+		printf(ref "B\n");
+		i = i + 1;
+	}
+	printf(ref "END1\n");
+
+	int j = 0;
+	while (j < 0 && t(200, pivot))
+	{
+		printf(ref "BAD\n");
+		j = j + 1;
+	}
+	printf(ref "END2\n");
+
+	int k = 0;
+	while (k < 2)
+	{
+		if (k == 0 || t(300 + k, pivot))
+		{
+			printf(ref "K\n");
+		}
+		k = k + 1;
+	}
+	printf(ref "END3\n");
+
+	int m = 0;
+	while (m < 1 || f(400 + m, pivot))
+	{
+		printf(ref "M\n");
+		m = m + 1;
+		if (m == 2)
+		{
+			m = 10;
+		}
+	}
+	printf(ref "END4\n");
+
+	return 0;
+}

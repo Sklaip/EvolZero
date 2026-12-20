@@ -207,22 +207,22 @@ namespace EvolZero.Generation
 
         public IValueAccessor BitAnd(IValueAccessor firstOperation, IValueAccessor secondOperation)
         {
-			return new SimpleValueAccessor(_builder.BuildAnd(firstOperation.GetValue(), secondOperation.GetValue(), "bit_and"), _context.Int1Type);
+            return new SimpleValueAccessor(_builder.BuildAnd(firstOperation.GetValue(), secondOperation.GetValue(), "bit_and"), firstOperation.GetInnerType());
         }
 
         public IValueAccessor BitOr(IValueAccessor firstOperation, IValueAccessor secondOperation)
         {
-            return new SimpleValueAccessor(_builder.BuildOr(firstOperation.GetValue(), secondOperation.GetValue(), "bit_or"), _context.Int1Type);
+            return new SimpleValueAccessor(_builder.BuildOr(firstOperation.GetValue(), secondOperation.GetValue(), "bit_or"), firstOperation.GetInnerType());
         }
 
         public IValueAccessor BitXor(IValueAccessor firstOperation, IValueAccessor secondOperation)
         {
-            return new SimpleValueAccessor(_builder.BuildXor(firstOperation.GetValue(), secondOperation.GetValue(), "bit_xor"), _context.Int1Type);
+            return new SimpleValueAccessor(_builder.BuildXor(firstOperation.GetValue(), secondOperation.GetValue(), "bit_xor"), firstOperation.GetInnerType());
         }
 
         public IValueAccessor BitNot(IValueAccessor operation)
         {
-            return new SimpleValueAccessor(_builder.BuildNot(operation.GetValue(), "bit_not"), _context.Int1Type);
+            return new SimpleValueAccessor(_builder.BuildNot(operation.GetValue(), "bit_not"), operation.GetInnerType());
         }
 
         public void CreateIfBlock(IValueAccessor condition, bool elseExists)
