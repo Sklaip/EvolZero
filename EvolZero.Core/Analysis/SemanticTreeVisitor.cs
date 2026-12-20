@@ -177,6 +177,8 @@ namespace EvolZero.Core.Analysis
 					return CreateVar(varCreate);
 				case VariableAccessExpression varAccess:
 					return VarAccess(varAccess);
+				case TypeAccessExpression typeAccess:
+					return TypeAccess(typeAccess);
 				case AllocateHeapMemoryToType allocateHeapMemoryToType:
 					return AllocateHeapMemory(allocateHeapMemoryToType);
 				case DestructPointerExpression destructPointerExpression:
@@ -255,6 +257,11 @@ namespace EvolZero.Core.Analysis
 		}
 
 		protected virtual T VarAccess(VariableAccessExpression expr)
+		{
+			return default!;
+		}
+
+		protected virtual T TypeAccess(TypeAccessExpression expr)
 		{
 			return default!;
 		}

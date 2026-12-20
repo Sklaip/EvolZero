@@ -991,13 +991,21 @@ namespace EvolZero.Core.Analysis
 				var currentClass = block.CurrentClass?.TypeDesc;
 				if (currentClass == null)
 				{
-					_semanticsValidator.ReportVariableNotDeclared(name, CurrentPosition);
+					var globalType = _semanticsValidator.TryLoadType(name, null);
+					if (globalType != null)
+						return new TypeAccessExpression(globalType, _semanticsValidator.GetType("void"), CurrentPosition);
+
+					_semanticsValidator.ReportNameNotFound(name, CurrentPosition);
 					return new StubForErrorExpression(CurrentPosition);
 				}
 
 				if (block.CurrentClassFields == null || !block.CurrentClassFields.TryGetValue(name, out var field))
 				{
-					_semanticsValidator.ReportVariableOrFieldNotDeclared(name, CurrentPosition);
+					var memberOrType = _semanticsValidator.TryLoadType(name, currentClass);
+					if (memberOrType != null)
+						return new TypeAccessExpression(memberOrType, _semanticsValidator.GetType("void"), CurrentPosition);
+
+					_semanticsValidator.ReportNameNotFound(name, CurrentPosition);
 					return new StubForErrorExpression(CurrentPosition);
 				}
 

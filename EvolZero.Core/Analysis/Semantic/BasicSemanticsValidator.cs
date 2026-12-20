@@ -267,7 +267,7 @@ namespace EvolZero.Core.Analysis.Semantic
 			return _membersFinder.FindType(name);
 		}
 
-		public TypeDesc? LoadType(string typeName, TypeDesc? currentClass, PositionInSources pos)
+		public TypeDesc? TryLoadType(string typeName, TypeDesc? currentClass)
 		{
 			TypeDesc? res;
 
@@ -281,6 +281,13 @@ namespace EvolZero.Core.Analysis.Semantic
 			{
 				res = _membersFinder.TryFindType(typeName);
 			}
+
+			return res;
+		}
+
+		public TypeDesc? LoadType(string typeName, TypeDesc? currentClass, PositionInSources pos)
+		{
+			TypeDesc? res = TryLoadType(typeName, currentClass);
 
 			if (res == null)
 			{
@@ -329,16 +336,10 @@ namespace EvolZero.Core.Analysis.Semantic
 			return true;
 		}
 
-		public void ReportVariableNotDeclared(string name, PositionInSources pos)
+		public void ReportNameNotFound(string name, PositionInSources pos)
 		{
 			_errorsBag.AddError(COMPILATION_LAYER, "CE0103",
-				$"Переменная '{name}' не объявлена в текущем контексте.", pos);
-		}
-
-		public void ReportVariableOrFieldNotDeclared(string name, PositionInSources pos)
-		{
-			_errorsBag.AddError(COMPILATION_LAYER, "CE0104",
-				$"Переменная или поле '{name}' не объявлены в текущем контексте.", pos);
+				$"Имя '{name}' не существует в текущем контексте.", pos);
 		}
 
 		public void ReportFieldNotFound(PositionInSources pos)
