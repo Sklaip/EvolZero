@@ -302,7 +302,7 @@ namespace EvolZero.Generation
 
 		protected IValueAccessor LogicalAnd(SimpleBinaryOperationExpression expr)
 		{
-			string name = GetenrateTempVarName("temp_var_to_logical_and");
+			string name = GenerateTempVarName("temp_var_to_logical_and");
 
 			var varAccessor = _codeGenerator.CreateVar(name, GetActualTypeRef(expr.ResultTypeSpec));
 			_functionLocalVariables[name] = varAccessor;
@@ -322,7 +322,7 @@ namespace EvolZero.Generation
 
 		protected IValueAccessor LogicalOr(SimpleBinaryOperationExpression expr)
 		{
-			string name = GetenrateTempVarName("temp_var_to_logical_or");
+			string name = GenerateTempVarName("temp_var_to_logical_or");
 
 			var varAccessor = _codeGenerator.CreateVar(name, GetActualTypeRef(expr.ResultTypeSpec));
 			_functionLocalVariables[name] = varAccessor;
@@ -351,6 +351,12 @@ namespace EvolZero.Generation
 
 		protected override IValueAccessor CallFunction(CallFunctionExpression expr)
 		{
+			if (expr.Function.CompileTimeImpl != null)
+			{
+				var result = expr.Function.CompileTimeImpl.Compile(expr.Arguments, _currentConfiguredGenerics);
+				return HandleExpression(result);
+			}
+
 			var accessors = expr.Arguments.Select(HandleExpression).ToArray();
 
 			var refData = _refsManager.GetFunctionalBlockRef(expr.Function, null);
@@ -560,7 +566,7 @@ namespace EvolZero.Generation
 			return _refsManager.GetTypeRef(varDeclaring, _currentConfiguredGenerics);
 		}
 
-		private string GetenrateTempVarName(string baseName)
+		private string GenerateTempVarName(string baseName)
 		{
 			string name = baseName;
 

@@ -1,4 +1,5 @@
-﻿using System;
+﻿using EvolZero.Core.Services.Members;
+using System;
 using System.Collections.Generic;
 using System.Text;
 
@@ -17,6 +18,8 @@ namespace EvolZero.Core.MemebersModels
 		public TypeSpec ReturnType => _voidType;
 
 		public TypeSpec? ImplicitArgument { get; private set; }
+
+		public ICompileTimeFunction? CompileTimeImpl => null;
 
 		public readonly AccessModifier Access;
 		public readonly LifetimeDecl[] Lifetimes;

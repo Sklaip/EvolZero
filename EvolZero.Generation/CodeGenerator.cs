@@ -3,6 +3,9 @@ using EvolZero.Core.Services;
 using EvolZero.Generation.Accessors;
 using LLVMSharp;
 using LLVMSharp.Interop;
+using System.Reflection;
+using System.Text;
+using static System.Net.Mime.MediaTypeNames;
 
 namespace EvolZero.Generation
 {
@@ -187,13 +190,30 @@ namespace EvolZero.Generation
 			});
         }
 
-        public IValueAccessor GetTypeSize(ITypeRef type)
-        {
-            var typ = ToType(type);
-            return new SimpleValueAccessor(typ.SizeOf, _context.Int64Type);
-        }
+		public unsafe ulong GetTypeSize(ITypeRef type)
+		{
+			var typeRef = ToType(type);
+			var dataLayoutStr = _module.DataLayout;
 
-        public IValueAccessor AllocateHeapMemory(ITypeRef type)
+			byte[] bytes = Encoding.UTF8.GetBytes(dataLayoutStr + '\0');
+
+			fixed (byte* pBytes = bytes)
+			{
+				sbyte* pSByte = (sbyte*)pBytes;
+
+				LLVMTargetDataRef targetData = LLVM.CreateTargetData(pSByte);
+				try
+				{
+					return LLVM.ABISizeOfType(targetData, typeRef);
+				}
+				finally
+				{
+					LLVM.DisposeTargetData(targetData);
+				}
+			}			
+		}
+
+		public IValueAccessor AllocateHeapMemory(ITypeRef type)
         {
             var memorySize = ToType(type).SizeOf;
             var ptr = _builder.BuildCall2(_mallocType, _mallocFunc, new[] { memorySize }, "malloc");

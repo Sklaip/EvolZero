@@ -6,6 +6,7 @@ using EvolZero.Core.Analysis.Semantic;
 using EvolZero.Core.LogicModels.Statements;
 using EvolZero.Core.MemebersModels;
 using EvolZero.Core.Services;
+using EvolZero.Core.Services.Members;
 using EvolZero.Generation;
 using EvolZero.Parsing;
 using LLVMSharp.Interop;
@@ -124,6 +125,7 @@ namespace EvolZero
 
 			var signsGen = new SignaturesGenerator(codeGenerator);
 			var refsManager = new MembersRefsManager(typesProvider, signsGen, globalMembersTable, baseTypesRefs, baseFunctions);
+			SetCompileTimeFunctions(globalMembersTable, typesProvider, refsManager);
 
 			foreach (var unit in units)
             {
@@ -196,8 +198,6 @@ namespace EvolZero
 			types["ushort"].CanExpandedTo.AddRange(types["int"], types["uint"], types["long"], types["ulong"], types["float"], types["double"]);
 			types["int"].CanExpandedTo.AddRange(types["long"], types["double"]);
 			types["uint"].CanExpandedTo.AddRange(types["long"], types["ulong"], types["double"]);
-			types["long"].CanExpandedTo.AddRange();
-			types["ulong"].CanExpandedTo.AddRange();
 			types["float"].CanExpandedTo.Add(types["double"]);
 
 			types[AnonymousObjectTypeDesc.TYPE_NAME] = new AnonymousObjectTypeDesc();
@@ -217,10 +217,19 @@ namespace EvolZero
 			baseFunctions[mallocFunc] = codeGenerator. DeclareMalloc().Refs;
 			baseFunctions[freeFunc] = codeGenerator.DeclareFree().Refs;
 
+
 			return new MembersTable(functions, types);
         }
 
-        private unsafe CodeGenerator BuildCodeGenerator(string moduleName)
+		private void SetCompileTimeFunctions(MembersTable table, PlatformTypesProvider typesProvider, MembersRefsManager refsManager)
+		{
+			var sizeType = new TypeSpec(table.Types["ulong"]);
+
+			var sizeofFunc = new SizeofFunction(typesProvider, refsManager, sizeType);
+			table.Functions["sizeof"] = [new FuncDesc(sizeType, "sizeof", [], false, AccessModifier.Public, [], false, sizeofFunc)];
+		}
+
+		private unsafe CodeGenerator BuildCodeGenerator(string moduleName)
         {
             string triple = LLVMTargetRef.DefaultTriple;
             var target = LLVMTargetRef.GetTargetFromTriple(triple);

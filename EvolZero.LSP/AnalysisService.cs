@@ -6,6 +6,7 @@ using EvolZero.Core.Analysis.Semantic;
 using EvolZero.Core.LogicModels.Statements;
 using EvolZero.Core.MemebersModels;
 using EvolZero.Core.Services;
+using EvolZero.Core.Services.Members;
 using EvolZero.Generation;
 using EvolZero.Parsing;
 using EvolZero.Parsing.Parsing;
@@ -131,6 +132,14 @@ namespace EvolZero.LSP
 			return new MembersTable(functions, types);
 		}
 
+		private void SetCompileTimeFunctions(MembersTable table, PlatformTypesProvider typesProvider, MembersRefsManager refsManager)
+		{
+			var sizeType = new TypeSpec(table.Types["ulong"]);
+
+			var sizeofFunc = new SizeofFunction(typesProvider, refsManager, sizeType);
+			table.Functions["sizeof"] = [new FuncDesc(sizeType, "sizeof", [], false, AccessModifier.Public, [], false, sizeofFunc)];
+		}
+
 		public IReadOnlyList<ErrorsBag.Error> Execute()
         {
             var sourcesMap = new Dictionary<string, string>();
@@ -245,6 +254,8 @@ namespace EvolZero.LSP
 			var signsGen = new SignaturesGenerator(codeGenerator);
 			var refsManager = new MembersRefsManager(new TypesProviderStub(), signsGen, globalMembersTable, baseTypesRefs, 
 				new Dictionary<IFunctionalBlockDesc, IFuncRefData>());
+
+			SetCompileTimeFunctions(globalMembersTable, null, refsManager); // TODO: Кидать нулл идея хуйня, нормально это оформить
 
 			foreach (var unit in units)
             {

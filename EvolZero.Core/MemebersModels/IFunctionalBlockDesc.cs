@@ -1,4 +1,5 @@
-﻿using System;
+﻿using EvolZero.Core.Services.Members;
+using System;
 using System.Collections.Generic;
 using System.Text;
 
@@ -12,5 +13,6 @@ namespace EvolZero.Core.MemebersModels
 		bool IsInfArgs { get; }
 		bool IsUnsafe { get; }
 		TypeSpec ReturnType { get; }
+		ICompileTimeFunction? CompileTimeImpl { get; }
 	}
 }

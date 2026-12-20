@@ -4,9 +4,9 @@ namespace EvolZero.Core.LogicModels.Expressions
 {
 	public class TypeAccessExpression : Expression
 	{
-		public readonly TypeDesc AccessedType;
+		public readonly TypeSpec AccessedType;
 
-		public TypeAccessExpression(TypeDesc accessedType, TypeDesc voidType, PositionInSources pos)
+		public TypeAccessExpression(TypeSpec accessedType, TypeDesc voidType, PositionInSources pos)
 			: base(new TypeSpec(voidType), pos)
 		{
 			AccessedType = accessedType;

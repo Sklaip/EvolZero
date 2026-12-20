@@ -263,7 +263,7 @@ namespace EvolZero.Core.Analysis
 
 			_blocks.Push(new CodeBlock(statement, childs, variables, classFields, currentFunction, currentClass, block.IsUnsafe));
 
-			if (CheckStubForError(condition)) return;			
+			if (CheckStubForError(condition)) return;
 		}
 
 		public void EnterToElseBlock(Statement ifStatement)
@@ -993,7 +993,7 @@ namespace EvolZero.Core.Analysis
 				{
 					var globalType = _semanticsValidator.TryLoadType(name, null);
 					if (globalType != null)
-						return new TypeAccessExpression(globalType, _semanticsValidator.GetType("void"), CurrentPosition);
+						return new TypeAccessExpression(new TypeSpec(globalType), _semanticsValidator.GetType("void"), CurrentPosition);
 
 					_semanticsValidator.ReportNameNotFound(name, CurrentPosition);
 					return new StubForErrorExpression(CurrentPosition);
@@ -1003,7 +1003,7 @@ namespace EvolZero.Core.Analysis
 				{
 					var memberOrType = _semanticsValidator.TryLoadType(name, currentClass);
 					if (memberOrType != null)
-						return new TypeAccessExpression(memberOrType, _semanticsValidator.GetType("void"), CurrentPosition);
+						return new TypeAccessExpression(new TypeSpec(memberOrType), _semanticsValidator.GetType("void"), CurrentPosition);
 
 					_semanticsValidator.ReportNameNotFound(name, CurrentPosition);
 					return new StubForErrorExpression(CurrentPosition);

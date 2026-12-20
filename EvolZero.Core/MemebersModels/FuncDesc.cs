@@ -1,6 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
+﻿using EvolZero.Core.Services.Members;
 
 namespace EvolZero.Core.MemebersModels
 {
@@ -17,10 +15,11 @@ namespace EvolZero.Core.MemebersModels
 
 		public readonly AccessModifier Access;
 		public readonly LifetimeDecl[] Lifetimes;
+		public ICompileTimeFunction? CompileTimeImpl { get; private set; }
 
 
 		public FuncDesc(TypeSpec returnType, string name, Argument[] arguments, bool isInfArgs,
-			AccessModifier access, LifetimeDecl[] lifetimes, bool isUnsafe = false)
+			AccessModifier access, LifetimeDecl[] lifetimes, bool isUnsafe = false, ICompileTimeFunction? compileTime = null)
 		{
 			ReturnType = returnType;
 			Name = name;
@@ -29,6 +28,7 @@ namespace EvolZero.Core.MemebersModels
 			Access = access;
 			Lifetimes = lifetimes;
 			IsUnsafe = isUnsafe;
+			CompileTimeImpl = compileTime;
 		}
 
 	}

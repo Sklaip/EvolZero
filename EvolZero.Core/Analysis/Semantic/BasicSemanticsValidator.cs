@@ -202,7 +202,7 @@ namespace EvolZero.Core.Analysis.Semantic
 				return null;
 			}
 
-			FuncDesc? funcDesc = _typeAnalyzer.FindSuitableFunction(functions, arguments.Select(x => x.ResultTypeSpec), null, out argumentsCasts);
+			FuncDesc? funcDesc = _typeAnalyzer.FindSuitableFunction(functions, arguments, null, out argumentsCasts);
 
 			if (funcDesc == null)
 			{
@@ -226,8 +226,7 @@ namespace EvolZero.Core.Analysis.Semantic
 				return null;
 			}
 
-			var funcDesc = _typeAnalyzer.FindSuitableFunction(funcs, args.Select(x => x.ResultTypeSpec),
-				instanceGetting.ResultTypeSpec, out argumentsCasts);
+			var funcDesc = _typeAnalyzer.FindSuitableFunction(funcs, args, instanceGetting.ResultTypeSpec, out argumentsCasts);
 
 			if (funcDesc == null)
 			{

@@ -15,6 +15,11 @@ namespace EvolZero.LSP
 
 		public ITypeRef LongType => _stub;
 
+		public ulong CalculateSize(ITypeRef typeRef)
+		{
+			return 0;
+		}
+
 		public ITypeRef MakeArray(ITypeRef typeRef, ulong size) => _stub;
 	}
 }

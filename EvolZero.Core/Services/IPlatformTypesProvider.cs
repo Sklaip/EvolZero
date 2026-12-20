@@ -1,6 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
+﻿using EvolZero.Core.LogicModels.Expressions;
 
 namespace EvolZero.Core.Services
 {
@@ -10,5 +8,6 @@ namespace EvolZero.Core.Services
 		ITypeRef IntType { get; }
 		ITypeRef LongType { get; }
 		ITypeRef MakeArray(ITypeRef typeRef, ulong size);
+		ulong CalculateSize(ITypeRef typeRef);
 	}
 }

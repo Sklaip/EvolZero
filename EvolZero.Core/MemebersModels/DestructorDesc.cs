@@ -1,4 +1,6 @@
-﻿namespace EvolZero.Core.MemebersModels
+﻿using EvolZero.Core.Services.Members;
+
+namespace EvolZero.Core.MemebersModels
 {
 	public class DestructorDesc : IFunctionalBlockDesc
 	{
@@ -13,6 +15,8 @@
 		public TypeSpec ReturnType => _voidType;
 
 		public TypeSpec? ImplicitArgument { get; private set; }
+
+		public ICompileTimeFunction? CompileTimeImpl => null;
 
 		public readonly AccessModifier Access;
 		private readonly TypeSpec _voidType;

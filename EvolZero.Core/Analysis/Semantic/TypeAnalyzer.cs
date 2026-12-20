@@ -1,6 +1,8 @@
-﻿using EvolZero.Core.MemebersModels;
+﻿using EvolZero.Core.LogicModels.Expressions;
+using EvolZero.Core.MemebersModels;
 using EvolZero.Core.Services;
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Text;
@@ -96,6 +98,25 @@ namespace EvolZero.Core.Analysis.Semantic
 
 			downcasts = [];
 			return default;
+		}
+
+		public T? FindSuitableFunction<T>(T[] functions, IEnumerable<Expression> args, TypeSpec? parentType,
+			out TypeSpec?[] downcasts) where T : IFunctionalBlockDesc
+		{
+			var compileTimeFunc = functions.FirstOrDefault(x => x.CompileTimeImpl != null);
+			if (compileTimeFunc != null)
+			{
+				downcasts = [];
+				if (!compileTimeFunc.CompileTimeImpl!.ValidateCall(args))
+				{
+					return default;
+				}
+
+				return compileTimeFunc;
+			}
+
+			IEnumerable<TypeSpec> arguments = args.Select(x => x.ResultTypeSpec);
+			return FindSuitableFunction(functions, arguments, parentType, out downcasts);
 		}
 
 		public ConstructorDesc? FindSuitableConstructor(TypeSpec? parentType, IEnumerable<ConstructorDesc> constructors, IEnumerable<TypeSpec> arguments)

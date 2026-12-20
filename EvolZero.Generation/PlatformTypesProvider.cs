@@ -1,4 +1,5 @@
 ﻿using EvolZero.Core;
+using EvolZero.Core.LogicModels.Expressions;
 using EvolZero.Core.Services;
 
 namespace EvolZero.Generation
@@ -18,6 +19,11 @@ namespace EvolZero.Generation
 
 		public ITypeRef LongType => throw new NotImplementedException();
 
+		public ulong CalculateSize(ITypeRef typeRef)
+		{
+			return _codeGenerator.GetTypeSize(typeRef);
+		}
+
 		public ITypeRef MakeArray(ITypeRef typeRef, ulong size)
 		{
 			if (typeRef is TypeRef type)
@@ -27,5 +33,7 @@ namespace EvolZero.Generation
 
 			throw new NotImplementedException();
 		}
+
+		
 	}
 }
