@@ -290,8 +290,6 @@ namespace EvolZero.Generation
 					return _codeGenerator.BitOr(left, right);
 				case BinaryOperation.BitXor:
 					return _codeGenerator.BitXor(left, right);
-				case BinaryOperation.LogicalAnd:
-					return _codeGenerator.LogicalAnd(left, right);
 				default:
 					throw new NotImplementedException();
 			}

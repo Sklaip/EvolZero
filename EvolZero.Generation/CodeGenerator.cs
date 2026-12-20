@@ -205,60 +205,24 @@ namespace EvolZero.Generation
             return new SimpleValueAccessor(stub, ToType(VoidType));
         }
 
-        public IValueAccessor LogicalAnd(IValueAccessor firstOperation, IValueAccessor secondOperation)
-        {
-			return new LogicalOperationAccessor(() =>
-            {
-                var func = CurrentFunction;
-
-                var firstResult = firstOperation.GetValue();
-
-                LLVMBasicBlockRef startBlock = _builder.InsertBlock;
-                LLVMBasicBlockRef ifBlock = _context.AppendBasicBlock(func, "logicalAnd");
-                LLVMBasicBlockRef exitIfBlock = _context.AppendBasicBlock(func, "logicalAnd.Exit");
-
-                _builder.BuildCondBr(firstResult, ifBlock, exitIfBlock);
-
-                _builder.PositionAtEnd(ifBlock);
-                var secondResult = secondOperation.GetValue();
-
-                LLVMBasicBlockRef ifBlockEnd = _builder.InsertBlock;
-                _builder.BuildBr(exitIfBlock);
-
-                _builder.PositionAtEnd(exitIfBlock);
-
-                LLVMValueRef phiNode = _builder.BuildPhi(_context.Int1Type, "logicalAnd.phi");
-                LLVMValueRef constFalse = LLVMValueRef.CreateConstInt(_context.Int1Type, 0);
-
-                phiNode.AddIncoming(new[] { secondResult }, new[] { ifBlockEnd }, 1);
-                phiNode.AddIncoming(new[] { constFalse }, new[] { startBlock }, 1);
-
-                return phiNode;
-            }, firstOperation.GetInnerType());
-        }
-
         public IValueAccessor BitAnd(IValueAccessor firstOperation, IValueAccessor secondOperation)
         {
-            return new LogicalOperationAccessor(() => _builder.BuildAnd(firstOperation.GetValue(), secondOperation.GetValue(), "bit_and"),
-                firstOperation.GetInnerType());
+			return new SimpleValueAccessor(_builder.BuildAnd(firstOperation.GetValue(), secondOperation.GetValue(), "bit_and"), _context.Int1Type);
         }
 
         public IValueAccessor BitOr(IValueAccessor firstOperation, IValueAccessor secondOperation)
         {
-            return new LogicalOperationAccessor(() => _builder.BuildOr(firstOperation.GetValue(), secondOperation.GetValue(), "bit_or"),
-                firstOperation.GetInnerType());
+            return new SimpleValueAccessor(_builder.BuildOr(firstOperation.GetValue(), secondOperation.GetValue(), "bit_or"), _context.Int1Type);
         }
 
         public IValueAccessor BitXor(IValueAccessor firstOperation, IValueAccessor secondOperation)
         {
-            return new LogicalOperationAccessor(() => _builder.BuildXor(firstOperation.GetValue(), secondOperation.GetValue(), "bit_xor"),
-                firstOperation.GetInnerType());
+            return new SimpleValueAccessor(_builder.BuildXor(firstOperation.GetValue(), secondOperation.GetValue(), "bit_xor"), _context.Int1Type);
         }
 
         public IValueAccessor BitNot(IValueAccessor operation)
         {
-            return new LogicalOperationAccessor(() => _builder.BuildNot(operation.GetValue(), "bit_not"),
-                operation.GetInnerType());
+            return new SimpleValueAccessor(_builder.BuildNot(operation.GetValue(), "bit_not"), _context.Int1Type);
         }
 
         public void CreateIfBlock(IValueAccessor condition, bool elseExists)
@@ -619,7 +583,7 @@ namespace EvolZero.Generation
                     CompareOperator.LessThanOrEqual => LLVMRealPredicate.LLVMRealOLE,
                     _ => throw new NotImplementedException()
                 };
-                return new LogicalOperationAccessor(() => _builder.BuildFCmp(fpred, aValue, bValue), _context.Int1Type);
+                return new SimpleValueAccessor(_builder.BuildFCmp(fpred, aValue, bValue), _context.Int1Type);
             }
 
             LLVMIntPredicate predicate;
@@ -641,14 +605,13 @@ namespace EvolZero.Generation
                     predicate = signed ? LLVMIntPredicate.LLVMIntSLE : LLVMIntPredicate.LLVMIntULE;
                     break;
                 case CompareOperator.NotEqual:
-                    return new LogicalOperationAccessor(() =>
-                        _builder.BuildNot(_builder.BuildICmp(LLVMIntPredicate.LLVMIntEQ, a.GetValue(), b.GetValue())), _context.Int1Type);
+                    return new SimpleValueAccessor(_builder.BuildNot(_builder.BuildICmp(LLVMIntPredicate.LLVMIntEQ, a.GetValue(), b.GetValue())), _context.Int1Type);
 
                 default:
                     throw new NotImplementedException();
             }
 
-            return new LogicalOperationAccessor(() => _builder.BuildICmp(predicate, a.GetValue(), b.GetValue()), _context.Int1Type);
+            return new SimpleValueAccessor(_builder.BuildICmp(predicate, a.GetValue(), b.GetValue()), _context.Int1Type);
         }
 
         public IValueAccessor IntToIntExtension(IValueAccessor value, bool isSigned, ITypeRef type)
