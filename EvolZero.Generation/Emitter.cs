@@ -265,6 +265,11 @@ namespace EvolZero.Generation
 				return LogicalAnd(expr);
 			}
 
+			if (expr.OperationType == BinaryOperation.LogicalOr)
+			{
+				return LogicalOr(expr);
+			}
+
 			IValueAccessor left = HandleExpression(expr.LeftExpression);
 			IValueAccessor right = HandleExpression(expr.RightExpression);
 
@@ -297,7 +302,7 @@ namespace EvolZero.Generation
 
 		protected IValueAccessor LogicalAnd(SimpleBinaryOperationExpression expr)
 		{
-			string baseName = $"temp_var";
+			string baseName = $"temp_var_to_logical_and";
 			string name = baseName;
 
 			int i = 0;
@@ -314,6 +319,34 @@ namespace EvolZero.Generation
 			_codeGenerator.Assign(varAccessor, left);
 
 			_codeGenerator.CreateIfBlock(varAccessor, false);
+			IValueAccessor right = HandleExpression(expr.RightExpression);
+			_codeGenerator.Assign(varAccessor, right);
+
+
+			_codeGenerator.EndIfBlock();
+
+			return varAccessor;
+		}
+
+		protected IValueAccessor LogicalOr(SimpleBinaryOperationExpression expr)
+		{
+			string baseName = $"temp_var_to_logical_or";
+			string name = baseName;
+
+			int i = 0;
+			while (_functionLocalVariables.ContainsKey(name))
+			{
+				name = $"{baseName}_{i}";
+				i++;
+			}
+
+			var varAccessor = _codeGenerator.CreateVar(name, GetActualTypeRef(expr.ResultTypeSpec));
+			_functionLocalVariables[name] = varAccessor;
+
+			IValueAccessor left = HandleExpression(expr.LeftExpression);
+			_codeGenerator.Assign(varAccessor, left);
+
+			_codeGenerator.CreateIfBlock(_codeGenerator.BitNot(varAccessor), false);
 			IValueAccessor right = HandleExpression(expr.RightExpression);
 			_codeGenerator.Assign(varAccessor, right);
 

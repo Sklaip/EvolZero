@@ -789,17 +789,25 @@ namespace EvolZero.Core.Analysis
 			return new SimpleBinaryOperationExpression(BinaryOperation.LogicalAnd, leftAccessor, rightAccessor, new TypeSpec(boolType), CurrentPosition);
 		}
 
-		//public Expr LogicalOr(Expr left, Expr right)
-		//{
-		//	var boolType = _semanticsValidator.BoolType;
-		//	if (left.Declaring.Type != boolType || right.Declaring.Type != boolType)
-		//		throw new NotImplementedException();
+		public Expression LogicalOr(Expression left, Expression right)
+		{
+			_semanticsValidator.CheckInitializable(left, CurrentPosition);
+			_semanticsValidator.CheckInitializable(right, CurrentPosition);
 
-		//	var leftAccessor = AutoDereferenceIfPointer(left);
-		//	var rightAccessor = AutoDereferenceIfPointer(right);
+			if (CheckStubForError(left, right)) return new StubForErrorExpression(CurrentPosition);
 
-		//	throw new NotImplementedException();
-		//}
+			if (!_semanticsValidator.ValidateLogicalOrOperands(left.ResultTypeSpec, right.ResultTypeSpec, CurrentPosition))
+			{
+				return new StubForErrorExpression(CurrentPosition);
+			}
+
+			var boolType = _semanticsValidator.BoolType;
+
+			var leftAccessor = AutoDereferenceIfPointer(left);
+			var rightAccessor = AutoDereferenceIfPointer(right);
+
+			return new SimpleBinaryOperationExpression(BinaryOperation.LogicalOr, leftAccessor, rightAccessor, new TypeSpec(boolType), CurrentPosition);
+		}
 
 		private Expression BitOperationPrepeare(BinaryOperation operation, Expression left, Expression right)
 		{

@@ -657,6 +657,19 @@ namespace EvolZero.Core.Analysis.Semantic
 			return true;
 		}
 
+		public bool ValidateLogicalOrOperands(TypeSpec left, TypeSpec right, PositionInSources pos)
+		{
+			var boolType = TypeNameToTypeDesc("bool");
+			if (left.Type != boolType || right.Type != boolType)
+			{
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0201",
+					$"Операнды логической операции '||' должны иметь тип 'bool', получены '{left}' и '{right}'.", pos);
+				return false;
+			}
+
+			return true;
+		}
+
 		public bool ValidateBitOperationOperands(TypeSpec left, TypeSpec right, PositionInSources pos)
 		{
 			var boolType = TypeNameToTypeDesc("bool");

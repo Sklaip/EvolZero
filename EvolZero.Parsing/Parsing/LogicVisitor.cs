@@ -819,6 +819,12 @@ namespace EvolZero.Parsing
 			return _semanticAnalyzer.LogicalAnd(left, right);
 		}
 
+		public override Expression? VisitLogicalOrExpr([NotNull] CEvolParser.LogicalOrExprContext context)
+		{
+			(Expression left, Expression right) = ParseBinaryExpression(context.expression());
+			return _semanticAnalyzer.LogicalOr(left, right);
+		}
+
 		public override Expression? VisitExchangeExpr([NotNull] CEvolParser.ExchangeExprContext context)
 		{
 			var lastPos = _semanticAnalyzer.CurrentPosition;

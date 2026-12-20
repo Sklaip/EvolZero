@@ -14,6 +14,7 @@ namespace EvolZero.Core.LogicModels.Expressions
 		BitAnd,
 		BitXor,
 		BitOr,
-		LogicalAnd
+		LogicalAnd,
+		LogicalOr
 	}
 }
