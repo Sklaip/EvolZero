@@ -55,5 +55,13 @@
 
 			return hashCode.ToHashCode();
 		}
+
+		public override string ToString()
+		{
+			if (ConfiguredGenericParams == null || ConfiguredGenericParams.Length < 1)
+				return Type.Name;
+
+			return $"{Type.Name}<{string.Join(", ", ConfiguredGenericParams)}>";
+		}
 	}
 }

@@ -20,10 +20,10 @@ namespace EvolZero.Core.LogicModels.Expressions
 
 			if (isOwner)
 			{
-				return new TypeSpec(typeScec.Type, [Qualifier.Owner, Qualifier.Reference, .. typeScec.Qualifiers]);
+				return new TypeSpec(typeScec.Type, [Qualifier.Owner, Qualifier.Reference, .. typeScec.Qualifiers], typeScec.ConfiguredGenericParams);
 			}
 
-			return new TypeSpec(typeScec.Type, [Qualifier.Reference, .. typeScec.Qualifiers]);
+			return new TypeSpec(typeScec.Type, [Qualifier.Reference, .. typeScec.Qualifiers], typeScec.ConfiguredGenericParams);
 		}
 	}
 }

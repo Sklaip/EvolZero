@@ -15,11 +15,12 @@ namespace EvolZero.Core
 		/// а только на уникальную связку Type и списка generic параметров
 		/// </summary>
 		private Dictionary<TypeApplication, ITypeRef> _typesList;
+		private Dictionary<GenericParamDesc, HashSet<TypeApplication>> _genericParamsImplementations = new();
 
 		private Dictionary<IFunctionalBlockDesc, Dictionary<TypeApplication, (IFuncRefData refData, TypeSpec[] configuredArgs)>> _classMembersList = new();
 		private Dictionary<IFunctionalBlockDesc, IFuncRefData> _singleFunctions;
 
-		public MembersRefsManager(IPlatformTypesProvider typesProvider, ISignaturesGenerator signaturesGenerator, MembersTable table, 
+		public MembersRefsManager(IPlatformTypesProvider typesProvider, ISignaturesGenerator signaturesGenerator, MembersTable table,
 			Dictionary<TypeDesc, ITypeRef> baseTypes, IReadOnlyDictionary<IFunctionalBlockDesc, IFuncRefData> baseFunctions)
 		{
 			_typesProvider = typesProvider;
@@ -65,12 +66,34 @@ namespace EvolZero.Core
 
 		public void AddTypeIfGeneric(TypeSpec typeSpec)
 		{
-			if (typeSpec.ConfiguredGenericParams.Length > 0)
-				_typesList.TryAdd(GetApplication(typeSpec), _typeStub);
+			if (typeSpec.ConfiguredGenericParams.Length > 0 || typeSpec.Type.HasGenericParams)
+			{
+				var application = GetApplication(typeSpec);
+				_typesList.TryAdd(application, _typeStub);
+
+				for (int i = 0; i < typeSpec.ConfiguredGenericParams.Length; i++)
+				{
+					TypeSpec genericParam = typeSpec.ConfiguredGenericParams[i];
+					GenericParamDesc sourceGeneric = typeSpec.Type.GenericParams[i];
+
+					if (!_genericParamsImplementations.TryGetValue(sourceGeneric, out HashSet<TypeApplication>? allGenericConfigurations))
+					{
+						allGenericConfigurations = new();
+						_genericParamsImplementations[sourceGeneric] = allGenericConfigurations;
+					}
+
+					allGenericConfigurations.Add(GetApplication(genericParam));
+				}
+			}
+
 		}
 
 		public void AddFuncIfGeneric(IFunctionalBlockDesc func, TypeSpec parentTypeSpec)
 		{
+			//if(parentTypeSpec.Type.Name.Contains("DynamicArray") && parentTypeSpec.ConfiguredGenericParams.Length == 0)
+			//{
+
+			//}
 			var parentType = GetApplication(parentTypeSpec);
 			if (!parentType.Type.HasGenericParams) return;
 
@@ -236,6 +259,17 @@ namespace EvolZero.Core
 				// TODO: написать дженерик где T будет использоваться только для возвращаемого типа и посмотреть где отъебнет
 				foreach (var configuredParentType in refs.Keys)
 				{
+					if (configuredParentType.ConfiguredGenericParams.Any(x => x.Type is GenericParamDesc))
+					{
+						TypeSpec[] array = configuredParentType.ConfiguredGenericParams.Where(x => x.Type is GenericParamDesc).ToArray();
+						for (int i = 0; i < array.Length; i++)
+						{
+							TypeSpec genericParam = array[i];
+
+
+						}
+					}
+
 					var configuredArgs = new List<TypeSpec>();
 
 					for (int i = 0; i < sourceArgs.Length; i++)
@@ -299,8 +333,30 @@ namespace EvolZero.Core
 			return typeRef;
 		}
 
+		//private List<TypeApplication[]> BuildVariations(GenericParamDesc[] genericParams)
+		//{
+		//	var result = new List<TypeApplication[]>();
+		//	result.Add(new TypeApplication[genericParams.Length]);
+
+		//	for (int i = 0; i < genericParams.Length; i++)
+		//	{
+		//		foreach (var paramImpl in _genericParamsImplementations[genericParams[i]])
+		//		{
+		//			var line = new TypeApplication[genericParams.Length];
+		//			line[i] = paramImpl;
+
+		//			result.Add(line);
+		//		}
+		//	}
+		//}
+
 		private TypeApplication GetApplication(TypeSpec source)
 		{
+			if (source.ConfiguredGenericParams.Length == 0 && source.Type.GenericParams.Count > 0)
+			{
+				return new TypeApplication(source.Type, source.Type.GenericParams.Select(x => new TypeSpec(x)).ToArray());
+			}
+
 			return new TypeApplication(source.Type, source.ConfiguredGenericParams);
 		}
 	}

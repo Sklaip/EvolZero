@@ -9,7 +9,7 @@ namespace EvolZero.Core.LogicModels.Statements
 		public readonly IReadOnlyList<ILogicModel> Childs;
 		public readonly PositionInSources Pos;
 
-		public virtual bool InevitableTerminating { get; } = false;
+		public virtual bool InevitableTerminating => LastStatementIsTerminating();
 
 		protected Statement(IReadOnlyList<ILogicModel> childs, PositionInSources pos)
 		{

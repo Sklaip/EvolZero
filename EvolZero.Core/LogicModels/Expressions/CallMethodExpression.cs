@@ -11,12 +11,20 @@ namespace EvolZero.Core.LogicModels.Expressions
 		public readonly Expression[] Arguments;
 		public readonly Expression InstanceGetting;
 
-		public CallMethodExpression(Expression InstanceGetting, Expression[] arguments, MethodDesc method, PositionInSources pos) 
-			: base(method.ReturnType, pos)
+		public CallMethodExpression(Expression instanceGetting, Expression[] arguments, MethodDesc method, PositionInSources pos) 
+			: base(FillGenericsParams(instanceGetting.ResultTypeSpec, method.ReturnType), pos)
 		{
-			this.InstanceGetting = InstanceGetting;
+			InstanceGetting = instanceGetting;
 			Arguments = arguments;
 			Method = method;
+		}
+
+		private static TypeSpec FillGenericsParams(TypeSpec parentType, TypeSpec source)
+		{
+			if (source.Type is not GenericParamDesc generic || parentType.ConfiguredGenericParams.Length == 0)
+				return source;
+
+			return parentType.ConfiguredGenericParams[generic.ParamIndex];
 		}
 	}
 

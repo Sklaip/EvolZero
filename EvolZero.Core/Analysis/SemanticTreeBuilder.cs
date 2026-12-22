@@ -402,7 +402,7 @@ namespace EvolZero.Core.Analysis
 				}
 
 				var thisGetting = new AppealToThisExpression(currentClass, CurrentPosition);
-				return CallClassMethod(name, thisGetting, args);
+				return CallClassMethod(name, thisGetting, args, true);
 			}
 
 			var unsafeMode = block.IsUnsafe;
@@ -422,7 +422,7 @@ namespace EvolZero.Core.Analysis
 			return new CallFunctionExpression(arguments, funcDesc, CurrentPosition);
 		}
 
-		public Expression CallClassMethod(string name, Expression instanceGetting, Expression[] args)
+		public Expression CallClassMethod(string name, Expression instanceGetting, Expression[] args, bool byThis = false)
 		{
 			if (CheckStubForError(args) || CheckStubForError(instanceGetting)) return new StubForErrorExpression(CurrentPosition);
 

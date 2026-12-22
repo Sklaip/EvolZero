@@ -538,7 +538,7 @@ namespace EvolZero.Core.Analysis.Semantic
 			return CallFunctionOrMethod(expr, expr.InstanceGetting, acceptedArguments, passedArguments, lifetimes);
 		}
 
-		private ValueMeta? CallFunctionOrMethod(Expression expr, Expression? instanceGetting, Argument[] acceptedArguments, 
+		private ValueMeta? CallFunctionOrMethod(Expression expr, Expression? instanceGetting, Argument[] acceptedArguments,
 			Expression[] passedArguments, LifetimeDecl[] lifetimes)
 		{
 			int i = 0;
@@ -919,9 +919,7 @@ namespace EvolZero.Core.Analysis.Semantic
 			}
 
 			if (!NeedCheck(argument)) return;
-
-			if (!NeedCheck(value.Expr))
-				throw new NotImplementedException(); // рассмотреть эти ситуации. Вроде на уровне семантического древа такого быть не может
+			if (!NeedCheck(value.Expr)) return;
 
 			if (IsBorrow(argument) && value.IsAnonymous && IsOwning(value.Expr))
 			{
