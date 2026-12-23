@@ -261,13 +261,12 @@ namespace EvolZero.Core
 				{
 					if (configuredParentType.ConfiguredGenericParams.Any(x => x.Type is GenericParamDesc))
 					{
-						TypeSpec[] array = configuredParentType.ConfiguredGenericParams.Where(x => x.Type is GenericParamDesc).ToArray();
-						for (int i = 0; i < array.Length; i++)
-						{
-							TypeSpec genericParam = array[i];
+						var array = configuredParentType.ConfiguredGenericParams
+							.Where(x => x.Type is GenericParamDesc)
+							.Select(x => (GenericParamDesc)x.Type).ToArray();
 
-
-						}
+						var res = BuildVariations(array);
+						
 					}
 
 					var configuredArgs = new List<TypeSpec>();
@@ -333,22 +332,64 @@ namespace EvolZero.Core
 			return typeRef;
 		}
 
-		//private List<TypeApplication[]> BuildVariations(GenericParamDesc[] genericParams)
-		//{
-		//	var result = new List<TypeApplication[]>();
-		//	result.Add(new TypeApplication[genericParams.Length]);
+		private List<TypeApplication[]> BuildVariations(GenericParamDesc[] genericParams)
+		{
+			var result = new List<TypeApplication[]>();
+			result.Add(new TypeApplication[genericParams.Length]);
 
-		//	for (int i = 0; i < genericParams.Length; i++)
-		//	{
-		//		foreach (var paramImpl in _genericParamsImplementations[genericParams[i]])
-		//		{
-		//			var line = new TypeApplication[genericParams.Length];
-		//			line[i] = paramImpl;
+			for (int i = 0; i < genericParams.Length; i++)
+			{
+				var implementations = _genericParamsImplementations[genericParams[i]];
 
-		//			result.Add(line);
-		//		}
-		//	}
-		//}
+				int j = result.Count - 1;
+				bool lineToFillExists = result[j][i].Type == null;
+
+				while (j >= 0 && lineToFillExists)
+				{
+					TypeApplication[] currentLine = result[j];
+					var enumerator = _genericParamsImplementations[genericParams[i]].GetEnumerator();
+					try
+					{
+						enumerator.MoveNext();
+						TypeApplication firstParamImpl = enumerator.Current;
+
+						while (enumerator.MoveNext())
+						{
+							var paramImpl = enumerator.Current;
+
+							var dublicate = new TypeApplication[currentLine.Length];
+							Array.Copy(currentLine, dublicate, currentLine.Length);
+							dublicate[i] = paramImpl;
+
+							result.Add(dublicate);
+						}
+
+						currentLine[i] = firstParamImpl;
+					}
+					finally
+					{
+						if (enumerator is IDisposable disposable)
+							disposable.Dispose();
+					}
+
+
+
+					//foreach (var paramImpl in _genericParamsImplementations[genericParams[i]])
+					//{
+					//	var dublicate = new TypeApplication[currentLine.Length];
+					//	Array.Copy(currentLine, dublicate, currentLine.Length);
+					//	dublicate[i] = paramImpl;
+
+					//	result.Add(dublicate);
+					//}
+
+					j--;
+					lineToFillExists = currentLine[i].Type == null;
+				}
+			}
+
+			return result;
+		}
 
 		private TypeApplication GetApplication(TypeSpec source)
 		{
