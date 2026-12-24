@@ -45,7 +45,7 @@ namespace EvolZero.Generation
 			}
 
 			return _codeGenerator.CreateFunctionSiganture($"{funcName}{genericEndingName}",
-				typeRefGetter(blockDesc.ReturnType), typesRefs, blockDesc.IsInfArgs);
+				typeRefGetter(argumentHandler(blockDesc.ReturnType)), typesRefs, blockDesc.IsInfArgs);
 		}
 	}
 }

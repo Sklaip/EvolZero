@@ -15,7 +15,7 @@ namespace EvolZero.Core
 		/// а только на уникальную связку Type и списка generic параметров
 		/// </summary>
 		private Dictionary<TypeApplication, ITypeRef> _typesList;
-		private Dictionary<GenericParamDesc, HashSet<TypeApplication>> _genericParamsImplementations = new();
+		private Dictionary<GenericParamDesc, HashSet<TypeSpec>> _genericParamsImplementations = new();
 
 		private Dictionary<IFunctionalBlockDesc, Dictionary<TypeApplication, (IFuncRefData refData, TypeSpec[] configuredArgs)>> _classMembersList = new();
 		private Dictionary<IFunctionalBlockDesc, IFuncRefData> _singleFunctions;
@@ -76,13 +76,13 @@ namespace EvolZero.Core
 					TypeSpec genericParam = typeSpec.ConfiguredGenericParams[i];
 					GenericParamDesc sourceGeneric = typeSpec.Type.GenericParams[i];
 
-					if (!_genericParamsImplementations.TryGetValue(sourceGeneric, out HashSet<TypeApplication>? allGenericConfigurations))
+					if (!_genericParamsImplementations.TryGetValue(sourceGeneric, out HashSet<TypeSpec>? allGenericConfigurations))
 					{
 						allGenericConfigurations = new();
 						_genericParamsImplementations[sourceGeneric] = allGenericConfigurations;
 					}
 
-					allGenericConfigurations.Add(GetApplication(genericParam));
+					allGenericConfigurations.Add(genericParam);
 				}
 			}
 
@@ -123,6 +123,11 @@ namespace EvolZero.Core
 			memberVariations[parentType] = (_funcStub, configuredArgs.ToArray());
 		}
 
+		private Qualifier[] CombineQualifiers(Qualifier[] left, Qualifier[] right)
+		{
+			return left.Where(x => x.IsPhysical).Concat(right).ToArray();
+		}
+
 		public TypeSpec FillGeneric(TypeSpec source, TypeSpec[] fillers)
 		{
 			if (source.Type is GenericParamDesc generic) // если это сам дженерик параметр, то просто заменяем его filler'ом
@@ -133,14 +138,15 @@ namespace EvolZero.Core
 					throw new NotImplementedException();
 				}
 
-				return fillers[generic.ParamIndex];
+				var filler = fillers[generic.ParamIndex];
+				return new TypeSpec(filler.Type, CombineQualifiers(source.Qualifiers, filler.Qualifiers), filler.ConfiguredGenericParams);
 			}
 			else if (source.ConfiguredGenericParams.Length > 0) // если это тип у которого установлены дженерик параметры, то каждый из них тоже прогоняем через эту функцию на случай если у него самого есть незаполненные дженерик параметры
 			{
 				var filledGenerics = source.ConfiguredGenericParams.Select(x => FillGeneric(x, fillers)).ToArray();
 				return new TypeSpec(source.Type, source.Qualifiers, filledGenerics);
 			}
-			else if (source.Type.HasGenericParams) // если это дженерик тип и дженерик парамтеры не заполнены то тупо заполняем их массивом fillers
+			else if (source.Type.HasGenericParams) // если это дженерик тип и дженерик параметры не заполнены то тупо заполняем их массивом fillers
 			{
 				if (fillers.Length != source.Type.GenericParams.Count)
 					throw new NotImplementedException();
@@ -198,10 +204,15 @@ namespace EvolZero.Core
 			return GetRealTypeRef(typeSpec);
 		}
 
-		public IFuncRefData GetFunctionalBlockRef(IFunctionalBlockDesc desc, TypeSpec? parentType)
+		public IFuncRefData GetFunctionalBlockRef(IFunctionalBlockDesc desc, TypeSpec? parentType, TypeSpec[]? genericFillers)
 		{
 			if (parentType != null)
 			{
+				if (genericFillers != null)
+				{
+					parentType = FillGeneric(parentType.Value, genericFillers);
+				}
+
 				var xer = _classMembersList[desc];
 				return xer[GetApplication(parentType.Value)].refData;
 			}
@@ -219,7 +230,7 @@ namespace EvolZero.Core
 		/// <returns></returns>
 		public List<(TypeSpec? implictArg, IReadOnlyCollection<TypeSpec> args, IFuncRefData refData)> GetAllFunctionRefs(IFunctionalBlockDesc desc)
 		{
-			if (_classMembersList.TryGetValue(desc, out var refs))
+			if (_classMembersList.TryGetValue(desc, out Dictionary<TypeApplication, (IFuncRefData refData, TypeSpec[] configuredArgs)>? refs))
 			{
 				return refs.Select(x =>
 				{
@@ -254,38 +265,69 @@ namespace EvolZero.Core
 
 			foreach ((var blockDesc, var refs) in _classMembersList)
 			{
-				var sourceArgs = blockDesc.Arguments;
+				Argument[] sourceArgs = blockDesc.Arguments;
 
 				// TODO: написать дженерик где T будет использоваться только для возвращаемого типа и посмотреть где отъебнет
-				foreach (var configuredParentType in refs.Keys)
+				foreach (TypeApplication configuredParentType in refs.Keys.ToArray())
 				{
-					if (configuredParentType.ConfiguredGenericParams.Any(x => x.Type is GenericParamDesc))
+					int[] paramsToReplaceIndexes =
+						configuredParentType.ConfiguredGenericParams
+							.Index()
+							.Where(x => x.Item.Type is GenericParamDesc)
+							.Select(x => x.Index)
+							.ToArray();
+
+					if (paramsToReplaceIndexes.Length > 0)
 					{
 						var array = configuredParentType.ConfiguredGenericParams
 							.Where(x => x.Type is GenericParamDesc)
 							.Select(x => (GenericParamDesc)x.Type).ToArray();
 
-						var res = BuildVariations(array);
-						
+						refs.Remove(configuredParentType);
+
+						foreach (var variation in BuildVariations(array))
+						{
+							// копируем список заданных дженериков
+							TypeSpec[] newConfiguredParams = configuredParentType.ConfiguredGenericParams.ToArray();
+							var newConfiguredParentType = new TypeApplication(configuredParentType.Type, newConfiguredParams);
+
+							// задаем все реализации вместо GenericParamDesc
+							for (int i = 0; i < paramsToReplaceIndexes.Length; i++)
+							{
+								var newParamIndex = paramsToReplaceIndexes[i];
+								var newType = variation[i];
+								var oldType = newConfiguredParams[newParamIndex];
+								newConfiguredParams[newParamIndex] = new TypeSpec(newType.Type, oldType.Qualifiers, newType.ConfiguredGenericParams);
+							}
+
+							CreateFuncSignature(sourceArgs, newConfiguredParams, blockDesc, newConfiguredParentType);
+						}
 					}
-
-					var configuredArgs = new List<TypeSpec>();
-
-					for (int i = 0; i < sourceArgs.Length; i++)
+					else
 					{
-						var typeSpec = sourceArgs[i].Declaring;
-						configuredArgs.Add(FillGeneric(typeSpec, configuredParentType.ConfiguredGenericParams));
+						CreateFuncSignature(sourceArgs, configuredParentType.ConfiguredGenericParams, blockDesc, configuredParentType);
 					}
-
-					var funcRef = _signaturesGenerator.CreateFunctionSiganture(blockDesc, GetRealTypeRef, source =>
-					{
-						return FillGeneric(source, configuredParentType.ConfiguredGenericParams);
-					});
-
-					var sourceData = _classMembersList[blockDesc][configuredParentType];
-					_classMembersList[blockDesc][configuredParentType] = (funcRef, configuredArgs.ToArray());
 				}
 			}
+		}
+
+		private void CreateFuncSignature(Argument[] sourceArgs, TypeSpec[] сonfiguredGenericParams,
+			IFunctionalBlockDesc blockDesc, TypeApplication configuredParentType)
+		{
+			var configuredArgs = new List<TypeSpec>();
+
+			for (int i = 0; i < sourceArgs.Length; i++)
+			{
+				var typeSpec = sourceArgs[i].Declaring;
+				configuredArgs.Add(FillGeneric(typeSpec, сonfiguredGenericParams));
+			}
+
+			var funcRef = _signaturesGenerator.CreateFunctionSiganture(blockDesc, GetRealTypeRef, source =>
+			{
+				return FillGeneric(source, сonfiguredGenericParams);
+			});
+
+			_classMembersList[blockDesc][configuredParentType] = (funcRef, configuredArgs.ToArray());
 		}
 
 		private ITypeRef CreateTypeBody(ICodeGenerator codeGenerator, TypeApplication typeSpec)
@@ -332,10 +374,10 @@ namespace EvolZero.Core
 			return typeRef;
 		}
 
-		private List<TypeApplication[]> BuildVariations(GenericParamDesc[] genericParams)
+		private List<TypeSpec[]> BuildVariations(GenericParamDesc[] genericParams)
 		{
-			var result = new List<TypeApplication[]>();
-			result.Add(new TypeApplication[genericParams.Length]);
+			var result = new List<TypeSpec[]>();
+			result.Add(new TypeSpec[genericParams.Length]);
 
 			for (int i = 0; i < genericParams.Length; i++)
 			{
@@ -346,18 +388,18 @@ namespace EvolZero.Core
 
 				while (j >= 0 && lineToFillExists)
 				{
-					TypeApplication[] currentLine = result[j];
-					var enumerator = _genericParamsImplementations[genericParams[i]].GetEnumerator();
+					TypeSpec[] currentLine = result[j];
+					HashSet<TypeSpec>.Enumerator enumerator = _genericParamsImplementations[genericParams[i]].GetEnumerator();
 					try
 					{
 						enumerator.MoveNext();
-						TypeApplication firstParamImpl = enumerator.Current;
+						TypeSpec firstParamImpl = enumerator.Current;
 
 						while (enumerator.MoveNext())
 						{
 							var paramImpl = enumerator.Current;
 
-							var dublicate = new TypeApplication[currentLine.Length];
+							var dublicate = new TypeSpec[currentLine.Length];
 							Array.Copy(currentLine, dublicate, currentLine.Length);
 							dublicate[i] = paramImpl;
 
@@ -368,20 +410,8 @@ namespace EvolZero.Core
 					}
 					finally
 					{
-						if (enumerator is IDisposable disposable)
-							disposable.Dispose();
+						enumerator.Dispose();
 					}
-
-
-
-					//foreach (var paramImpl in _genericParamsImplementations[genericParams[i]])
-					//{
-					//	var dublicate = new TypeApplication[currentLine.Length];
-					//	Array.Copy(currentLine, dublicate, currentLine.Length);
-					//	dublicate[i] = paramImpl;
-
-					//	result.Add(dublicate);
-					//}
 
 					j--;
 					lineToFillExists = currentLine[i].Type == null;

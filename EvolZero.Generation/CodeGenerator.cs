@@ -665,10 +665,10 @@ namespace EvolZero.Generation
             return new SimpleValueAccessor(res, ToType(type));
         }
 
-        public IValueAccessor IntToPointerCast(IValueAccessor value, ITypeRef type)
+        public IValueAccessor IntToPointerCast(IValueAccessor value)
         {
-            var res = _builder.BuildIntToPtr(value.GetValue(), ToType(type));
-            return new SimpleValueAccessor(res, ToType(type));
+            var res = _builder.BuildIntToPtr(value.GetValue(), ToType(PointerType));
+            return new SimpleValueAccessor(res, ToType(PointerType));
         }
 
         public IValueAccessor PointerToIntCast(IValueAccessor value, ITypeRef type)

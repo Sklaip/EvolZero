@@ -21,6 +21,11 @@ namespace EvolZero.Core.MemebersModels
 		public readonly AccessModifier Access;
 		public readonly LifetimeDecl[] Lifetimes;
 
+		public override string ToString()
+		{
+			return $"{ImplicitArgument!.ToString()} {Name}";
+		}
+
 		public MethodDesc(TypeSpec returnType, string name, Argument[] arguments, bool isInfArgs,
 			AccessModifier access, LifetimeDecl[] lifetimes, TypeDesc declaringType, bool isUnsafe = false)
 		{

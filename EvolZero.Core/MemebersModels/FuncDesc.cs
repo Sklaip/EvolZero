@@ -17,6 +17,11 @@ namespace EvolZero.Core.MemebersModels
 		public readonly LifetimeDecl[] Lifetimes;
 		public ICompileTimeFunction? CompileTimeImpl { get; private set; }
 
+		public override string ToString()
+		{
+			return Name;
+		}
+
 
 		public FuncDesc(TypeSpec returnType, string name, Argument[] arguments, bool isInfArgs,
 			AccessModifier access, LifetimeDecl[] lifetimes, bool isUnsafe = false, ICompileTimeFunction? compileTime = null)

@@ -25,6 +25,10 @@ namespace EvolZero.Core.MemebersModels
 		public readonly LifetimeDecl[] Lifetimes;
 		private readonly TypeSpec _voidType;
 
+		public override string ToString()
+		{
+			return $"{ImplicitArgument} ctor";
+		}
 		public ConstructorDesc(Argument[] arguments, AccessModifier access, LifetimeDecl[] lifetimes, TypeDesc declaringType, TypeSpec voidType, bool isUnsafe = false)
 		{
 			Arguments = arguments;

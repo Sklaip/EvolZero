@@ -21,6 +21,11 @@ namespace EvolZero.Core.MemebersModels
 		public readonly AccessModifier Access;
 		private readonly TypeSpec _voidType;
 
+		public override string ToString()
+		{
+			return $"{ImplicitArgument} dtor";
+		}
+
 		public DestructorDesc(AccessModifier access, TypeDesc declaringType, TypeSpec voidType, bool isUnsafe = false)
 		{
 			Access = access;

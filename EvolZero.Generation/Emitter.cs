@@ -359,7 +359,7 @@ namespace EvolZero.Generation
 
 			var accessors = expr.Arguments.Select(HandleExpression).ToArray();
 
-			var refData = _refsManager.GetFunctionalBlockRef(expr.Function, null);
+			var refData = _refsManager.GetFunctionalBlockRef(expr.Function, null, null);
 			return _codeGenerator.FunctionCall(refData, accessors);
 		}
 
@@ -368,7 +368,7 @@ namespace EvolZero.Generation
 			var instanceAccessor = HandleExpression(expr.InstanceGetting);
 			var argsAccessors = expr.Arguments.Select(HandleExpression);
 
-			var refData = _refsManager.GetFunctionalBlockRef(expr.Method, expr.InstanceGetting.ResultTypeSpec);
+			var refData = _refsManager.GetFunctionalBlockRef(expr.Method, expr.InstanceGetting.ResultTypeSpec, _currentConfiguredGenerics);
 			return _codeGenerator.FunctionCall(refData, [instanceAccessor, .. argsAccessors]);
 		}
 
@@ -431,7 +431,7 @@ namespace EvolZero.Generation
 				firstArgument = _codeGenerator.GetPointerToVar(memoryGetting);
 			}
 
-			var refData = _refsManager.GetFunctionalBlockRef(expr.Constructor, expr.MemoryGetting.ResultTypeSpec);
+			var refData = _refsManager.GetFunctionalBlockRef(expr.Constructor, expr.MemoryGetting.ResultTypeSpec, _currentConfiguredGenerics);
 
 			IValueAccessor[] accessors = [firstArgument, .. expr.Arguments.Select(HandleExpression)];
 			_codeGenerator.FunctionCall(refData, accessors);
@@ -444,7 +444,7 @@ namespace EvolZero.Generation
 			var memoryGetting = HandleExpression(expr.MemoryGetting);
 			IValueAccessor[] accessors = [memoryGetting];
 
-			var refData = _refsManager.GetFunctionalBlockRef(expr.Destructor, expr.MemoryGetting.ResultTypeSpec);
+			var refData = _refsManager.GetFunctionalBlockRef(expr.Destructor, expr.MemoryGetting.ResultTypeSpec, _currentConfiguredGenerics);
 			_codeGenerator.FunctionCall(refData, accessors);
 
 			return memoryGetting;
@@ -480,7 +480,7 @@ namespace EvolZero.Generation
 		protected override IValueAccessor IntToPointerHandle(IntToPointerExpression expr)
 		{
 			var accessor = HandleExpression(expr.NumGetting);
-			return _codeGenerator.IntToPointerCast(accessor, GetActualTypeRef(expr.ResultTypeSpec));
+			return _codeGenerator.IntToPointerCast(accessor);
 		}
 
 		protected override IValueAccessor PointerToIntHandle(PointerToIntExpression expr)
