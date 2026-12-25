@@ -10,10 +10,6 @@ namespace EvolZero.Core
 		private static readonly TypeRefStub _typeStub = new();
 		private static readonly FuncRefDataStub _funcStub = new();
 
-		/// <summary>
-		/// <see cref="ITypeRef"/> мы храним не на каждый TypeSpec, 
-		/// а только на уникальную связку Type и списка generic параметров
-		/// </summary>
 		private Dictionary<TypeApplication, ITypeRef> _typesList;
 		private Dictionary<GenericParamDesc, HashSet<TypeSpec>> _genericParamsImplementations = new();
 
@@ -90,10 +86,6 @@ namespace EvolZero.Core
 
 		public void AddFuncIfGeneric(IFunctionalBlockDesc func, TypeSpec parentTypeSpec)
 		{
-			//if(parentTypeSpec.Type.Name.Contains("DynamicArray") && parentTypeSpec.ConfiguredGenericParams.Length == 0)
-			//{
-
-			//}
 			var parentType = GetApplication(parentTypeSpec);
 			if (!parentType.Type.HasGenericParams) return;
 
@@ -241,6 +233,8 @@ namespace EvolZero.Core
 			}
 			else
 			{
+				if (!_singleFunctions.ContainsKey(desc)) return new();
+
 				return new List<(TypeSpec? implictArg, IReadOnlyCollection<TypeSpec> args, IFuncRefData refData)>()
 				{
 					(null, desc.Arguments.Select(x => x.Declaring).ToArray(), _singleFunctions[desc])
@@ -265,48 +259,56 @@ namespace EvolZero.Core
 
 			foreach ((var blockDesc, var refs) in _classMembersList)
 			{
-				Argument[] sourceArgs = blockDesc.Arguments;
+				BuildFuntion(blockDesc, refs);
+			}
+		}
 
-				// TODO: написать дженерик где T будет использоваться только для возвращаемого типа и посмотреть где отъебнет
-				foreach (TypeApplication configuredParentType in refs.Keys.ToArray())
+		private void BuildFuntion(IFunctionalBlockDesc blockDesc,
+			Dictionary<TypeApplication, (IFuncRefData refData, TypeSpec[] configuredArgs)> implementations)
+		{
+			Argument[] sourceArgs = blockDesc.Arguments;
+
+			// TODO: написать дженерик где T будет использоваться только для возвращаемого типа и посмотреть где отъебнет
+			foreach (TypeApplication configuredParentType in implementations.Keys.ToArray())
+			{
+				int[] paramsToReplaceIndexes =
+					configuredParentType.ConfiguredGenericParams
+						.Index()
+						.Where(x => x.Item.Type is GenericParamDesc)
+						.Select(x => x.Index)
+						.ToArray();
+
+
+				if (paramsToReplaceIndexes.Length > 0)
 				{
-					int[] paramsToReplaceIndexes =
-						configuredParentType.ConfiguredGenericParams
-							.Index()
-							.Where(x => x.Item.Type is GenericParamDesc)
-							.Select(x => x.Index)
-							.ToArray();
+					var genericParams = configuredParentType.ConfiguredGenericParams
+						.Where(x => x.Type is GenericParamDesc)
+						.Select(x => (GenericParamDesc)x.Type).ToArray();
 
-					if (paramsToReplaceIndexes.Length > 0)
+					implementations.Remove(configuredParentType);
+
+					// проходимся по таблице вариаци реализации дженерик параметров
+					foreach (var variation in BuildGenericParamVariations(genericParams))
 					{
-						var array = configuredParentType.ConfiguredGenericParams
-							.Where(x => x.Type is GenericParamDesc)
-							.Select(x => (GenericParamDesc)x.Type).ToArray();
+						// копируем список заданных дженериков
+						TypeSpec[] newConfiguredParams = configuredParentType.ConfiguredGenericParams.ToArray();
+						var newConfiguredParentType = new TypeApplication(configuredParentType.Type, newConfiguredParams);
 
-						refs.Remove(configuredParentType);
-
-						foreach (var variation in BuildVariations(array))
+						// задаем все реализации вместо GenericParamDesc
+						for (int i = 0; i < paramsToReplaceIndexes.Length; i++)
 						{
-							// копируем список заданных дженериков
-							TypeSpec[] newConfiguredParams = configuredParentType.ConfiguredGenericParams.ToArray();
-							var newConfiguredParentType = new TypeApplication(configuredParentType.Type, newConfiguredParams);
-
-							// задаем все реализации вместо GenericParamDesc
-							for (int i = 0; i < paramsToReplaceIndexes.Length; i++)
-							{
-								var newParamIndex = paramsToReplaceIndexes[i];
-								var newType = variation[i];
-								var oldType = newConfiguredParams[newParamIndex];
-								newConfiguredParams[newParamIndex] = new TypeSpec(newType.Type, oldType.Qualifiers, newType.ConfiguredGenericParams);
-							}
-
-							CreateFuncSignature(sourceArgs, newConfiguredParams, blockDesc, newConfiguredParentType);
+							var newParamIndex = paramsToReplaceIndexes[i];
+							var newType = variation[i];
+							var oldType = newConfiguredParams[newParamIndex];
+							newConfiguredParams[newParamIndex] = new TypeSpec(newType.Type, oldType.Qualifiers, newType.ConfiguredGenericParams);
 						}
+
+						CreateFuncSignature(sourceArgs, newConfiguredParams, blockDesc, newConfiguredParentType);
 					}
-					else
-					{
-						CreateFuncSignature(sourceArgs, configuredParentType.ConfiguredGenericParams, blockDesc, configuredParentType);
-					}
+				}
+				else
+				{
+					CreateFuncSignature(sourceArgs, configuredParentType.ConfiguredGenericParams, blockDesc, configuredParentType);
 				}
 			}
 		}
@@ -374,27 +376,46 @@ namespace EvolZero.Core
 			return typeRef;
 		}
 
-		private List<TypeSpec[]> BuildVariations(GenericParamDesc[] genericParams)
+		/// <summary>
+		/// Строит таблицу со всеми вариациями реализаций дженерик параметров
+		/// </summary>
+		/// <param name="genericParams">Список дженерик параметров для которых построить таблицу</param>
+		private List<TypeSpec[]> BuildGenericParamVariations(GenericParamDesc[] genericParams)
 		{
+			/*
+			 result представляем как таблицу
+			T | U | B
+			---------
+			t1| t2| t3
+
+			T, U, B дженерик параметры (заголовки)
+			t1, t2, t3 реализации параметров (строки)
+
+			genericParams это массив с T, U, B
+			 */
+
 			var result = new List<TypeSpec[]>();
 			result.Add(new TypeSpec[genericParams.Length]);
 
+			//проходимся по дженерик параметрам
 			for (int i = 0; i < genericParams.Length; i++)
 			{
-				var implementations = _genericParamsImplementations[genericParams[i]];
-
 				int j = result.Count - 1;
 				bool lineToFillExists = result[j][i].Type == null;
 
+				// идем по result с конца и обрабатываем все строки, где для текущего дженерик параметра еще не установлен тип
 				while (j >= 0 && lineToFillExists)
 				{
 					TypeSpec[] currentLine = result[j];
+					// на текущий дженерик параметр получаем все его возможные реализации
 					HashSet<TypeSpec>.Enumerator enumerator = _genericParamsImplementations[genericParams[i]].GetEnumerator();
+
 					try
 					{
 						enumerator.MoveNext();
 						TypeSpec firstParamImpl = enumerator.Current;
 
+						// на каждую реализацию текущего дженерик параметра копируем строку и устаналиваем реализованный тип
 						while (enumerator.MoveNext())
 						{
 							var paramImpl = enumerator.Current;
@@ -406,6 +427,7 @@ namespace EvolZero.Core
 							result.Add(dublicate);
 						}
 
+						// в первую строку устаналиваем первую реализацию. Длаем это в конце чтобы в цикле нормально еопировались строки
 						currentLine[i] = firstParamImpl;
 					}
 					finally
