@@ -401,10 +401,9 @@ namespace EvolZero.Core
 			for (int i = 0; i < genericParams.Length; i++)
 			{
 				int j = result.Count - 1;
-				bool lineToFillExists = result[j][i].Type == null;
 
 				// идем по result с конца и обрабатываем все строки, где для текущего дженерик параметра еще не установлен тип
-				while (j >= 0 && lineToFillExists)
+				while (j >= 0 && (result[j][i].Type == null))
 				{
 					TypeSpec[] currentLine = result[j];
 					// на текущий дженерик параметр получаем все его возможные реализации
@@ -436,7 +435,6 @@ namespace EvolZero.Core
 					}
 
 					j--;
-					lineToFillExists = currentLine[i].Type == null;
 				}
 			}
 

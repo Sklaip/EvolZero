@@ -227,7 +227,9 @@ namespace EvolZero.Core.Analysis.Semantic
 
 		private TypeSpec FillGenericsParams(TypeSpec parentType, TypeSpec source)
 		{
-			if (source.Type is not GenericParamDesc generic) return source;
+			if (source.Type is not GenericParamDesc generic || parentType.ConfiguredGenericParams.Length == 0) 
+				return source;
+
 			return parentType.ConfiguredGenericParams[generic.ParamIndex];
 		}
 

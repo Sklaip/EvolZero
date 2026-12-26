@@ -139,7 +139,7 @@
 
 		public string ToString(string separator)
 		{
-			if (!QualifiersExists) return Type.Name;
+			if (!QualifiersExists) return Type?.Name ?? string.Empty;
 
 			// Создаем список элементов с сохранением исходного индекса квалификатора
 			var items = new List<(string Text, int OrigIndex)>();

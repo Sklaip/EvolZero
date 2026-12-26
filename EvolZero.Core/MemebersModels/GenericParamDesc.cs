@@ -11,5 +11,10 @@
 			ParamName = paramName;
 			ParamIndex = paramIndex;
 		}
+
+		public override string ToString()
+		{
+			return ParamName;
+		}
 	}
 }
