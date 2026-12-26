@@ -60,6 +60,24 @@ public sealed class ClassFieldInitializerTests : IDisposable
 			_compiler, "ClassFieldInitializer", "ClassFieldInit_MissingRefFieldImplicit.cev", "CE0302");
 	}
 
+	[Fact]
+	public void GenericFieldInitializers_CompileRunsAndPrintExpectedOutput()
+	{
+		string exePath = _compiler.Compile("ClassFieldInitializer", ["ClassFieldInit_GenericField.cev"]);
+
+		string[] expectedLines = { "7", "13" };
+
+		TestAssertions.AssertOutputLines(exePath, _compiler.WorkDir, expectedLines);
+	}
+
+	[Fact]
+	public void GenericFieldInitializer_TypeMismatch_FailsWithCE0201()
+	{
+		TestAssertions.AssertCompilationFails(
+			_compiler, "ClassFieldInitializer", "ClassFieldInit_GenericFieldMismatch.cev",
+			new ExpectedDiagnostic("CE0201", 19));
+	}
+
 	public void Dispose()
 	{
 		_compiler.Dispose();

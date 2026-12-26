@@ -31,6 +31,17 @@ namespace EvolZero.Parsing
 			_errorsBag = errorsBag;
 		}
 
+		private TypeSpec BuildTypeSpec(TypeDeclaring typeDecl, string? currentClassName)
+		{
+			TypeDesc typeDesc = FindTypeForDeclaring(typeDecl, currentClassName);
+			Qualifier[] qualifiers = QualifierWorkpiece.ToQualifiers(typeDecl.Qualifiers);
+			TypeSpec[] configuredGenericParams = typeDecl.ConfiguredGenericParams
+				.Select(x => BuildTypeSpec(x, currentClassName))
+				.ToArray();
+
+			return new TypeSpec(typeDesc, qualifiers, configuredGenericParams);
+		}
+
 		private TypeDesc FindTypeForDeclaring(TypeDeclaring typeDecl, string? currentClassName)
 		{
 			var typeDesc = FindTypeDesc(typeDecl.TypeName);
@@ -96,8 +107,7 @@ namespace EvolZero.Parsing
 				{
 					foreach ((TypeDeclaring Type, string Name) funcArgument in ctor.Arguments)
 					{
-						TypeDesc argumentType = FindTypeForDeclaring(funcArgument.Type, currentClass.Name);
-						var declaring = new TypeSpec(argumentType, QualifierWorkpiece.ToQualifiers(funcArgument.Type.Qualifiers));
+						var declaring = BuildTypeSpec(funcArgument.Type, currentClass.Name);
 						arguments.Add(new Argument(declaring, funcArgument.Name));
 					}
 				}
@@ -164,8 +174,7 @@ namespace EvolZero.Parsing
 
 				foreach (var func in rawFunctionsList[funcsKey])
 				{
-					TypeDesc returnType = FindTypeForDeclaring(func.ReturnType, currentClass.Name);
-					var returnTypeQualifers = QualifierWorkpiece.ToQualifiers(func.ReturnType.Qualifiers);
+					var resutlTypeSpec = BuildTypeSpec(func.ReturnType, currentClass.Name);
 
 					var arguments = new List<Argument>();
 
@@ -175,15 +184,13 @@ namespace EvolZero.Parsing
 					{
 						foreach ((TypeDeclaring Type, string Name) funcArgument in func.Arguments)
 						{
-							TypeDesc argumentType = FindTypeForDeclaring(funcArgument.Type, currentClass.Name);
-							var declaring = new TypeSpec(argumentType, QualifierWorkpiece.ToQualifiers(funcArgument.Type.Qualifiers));
+							var declaring = BuildTypeSpec(funcArgument.Type, currentClass.Name);
 							arguments.Add(new Argument(declaring, funcArgument.Name));
 						}
 					}
 
 					bool infArgs = func.modifiers.Contains("infargs"); // TODO: енумом модификаторы сделать что ли, или флагами
 					bool isUnsafe = func.modifiers.Contains("unsafe");
-					var resutlTypeSpec = new TypeSpec(returnType, returnTypeQualifers);
 
 					var funcDesc = new MethodDesc(resutlTypeSpec, func.Name, arguments.ToArray(), infArgs, func.Access,
 						func.Lifetimes?.ToArray() ?? [], currentClass, isUnsafe);
@@ -218,8 +225,7 @@ namespace EvolZero.Parsing
 
 				foreach (var func in rawFunctionsList[funcsKey])
 				{
-					TypeDesc returnType = FindTypeForDeclaring(func.ReturnType, null);
-					var returnTypeQualifers = QualifierWorkpiece.ToQualifiers(func.ReturnType.Qualifiers);
+					var resutlTypeSpec = BuildTypeSpec(func.ReturnType, null);
 
 					var arguments = new List<Argument>();
 
@@ -229,15 +235,13 @@ namespace EvolZero.Parsing
 					{
 						foreach ((TypeDeclaring Type, string Name) funcArgument in func.Arguments)
 						{
-							TypeDesc argumentType = FindTypeForDeclaring(funcArgument.Type, null);
-							var declaring = new TypeSpec(argumentType, QualifierWorkpiece.ToQualifiers(funcArgument.Type.Qualifiers));
+							var declaring = BuildTypeSpec(funcArgument.Type, null);
 							arguments.Add(new Argument(declaring, funcArgument.Name));
 						}
 					}
 
 					bool infArgs = func.modifiers.Contains("infargs"); // TODO: енумом модификаторы сделать что ли, или флагами
 					bool isUnsafe = func.modifiers.Contains("unsafe");
-					var resutlTypeSpec = new TypeSpec(returnType, returnTypeQualifers);
 
 					var funcDesc = new FuncDesc(resutlTypeSpec, func.Name, arguments.ToArray(), infArgs, func.Access,
 						func.Lifetimes?.ToArray() ?? [], isUnsafe);
@@ -306,11 +310,7 @@ namespace EvolZero.Parsing
 				uint fieldNum = 0;
 				foreach (var field in currentClass.Fields.Values)
 				{
-					TypeDesc fieldType = FindTypeForDeclaring(field.Type, currentClass.Name);
-					var qualifers = QualifierWorkpiece.ToQualifiers(field.Type.Qualifiers);
-
-					//if (!fieldType.IsBaseType && (qualifers == null || qualifers.Length < 1)) throw new NotImplementedException(); // TODO: сделать возможность пихать класс в класс по значению
-					var typeSpec = new TypeSpec(fieldType, qualifers);
+					var typeSpec = BuildTypeSpec(field.Type, currentClass.Name);
 					currentClassTypeDesc.Variables.Add(field.Name, new VariableDesc(typeSpec, field.Name, fieldNum, field.Access));
 
 					fieldNum++;

@@ -375,7 +375,12 @@ namespace EvolZero.Parsing
 
 			var qualifiers = ParsingCommon.ParseQualifiers(context);
 
-			return new TypeDeclaring(typeName, qualifiers.ToArray(), []);
+			var genericSpec = context.genericSpec();
+			TypeDeclaring[] configuredGenericParams = genericSpec == null
+				? []
+				: genericSpec.typeSpec().Select(ParseTypeSpec).ToArray();
+
+			return new TypeDeclaring(typeName, qualifiers.ToArray(), [], configuredGenericParams);
 		}
 
 		private void ValidateNoUnsafeModifier(CEvolParser.ExtraModifierContext[]? modifiers, string declarationName)

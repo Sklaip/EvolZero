@@ -1,0 +1,24 @@
+namespace Program;
+
+class Box<T>
+{
+	public ctor()
+	{
+	}
+}
+
+class SomeGeneric2<T>
+{
+	public ctor()
+	{
+	}
+}
+
+class Holder
+{
+	public refo SomeGeneric2<int> Data = new Box<int>();
+
+	public ctor()
+	{
+	}
+}

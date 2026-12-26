@@ -35,6 +35,14 @@ namespace EvolZero.Core
 			}
 
 			AddFunctions(table.Functions.Values.SelectMany(x => x));
+
+			foreach (var type in table.Types.Values)
+			{
+				foreach (var field in type.Variables.Values)
+				{
+					AddTypeIfGeneric(field.Declaring);
+				}
+			}
 		}
 
 		private void AddClassMembers(IEnumerable<IFunctionalBlockDesc> functions, TypeDesc parentType)
@@ -79,6 +87,7 @@ namespace EvolZero.Core
 					}
 
 					allGenericConfigurations.Add(genericParam);
+					AddTypeIfGeneric(genericParam);
 				}
 			}
 
@@ -303,6 +312,7 @@ namespace EvolZero.Core
 							newConfiguredParams[newParamIndex] = new TypeSpec(newType.Type, oldType.Qualifiers, newType.ConfiguredGenericParams);
 						}
 
+						AddTypeIfGeneric(new TypeSpec(configuredParentType.Type, [], newConfiguredParams));
 						CreateFuncSignature(sourceArgs, newConfiguredParams, blockDesc, newConfiguredParentType);
 					}
 				}
@@ -353,11 +363,8 @@ namespace EvolZero.Core
 			var fields = typeSpec.Type.Variables.Values.OrderBy(x => x.Order);
 			foreach (var field in fields)
 			{
-				var fieldDeclaring = field.Declaring;
-				if (fieldDeclaring.Type is GenericParamDesc gpd)
-				{
-					fieldDeclaring = typeSpec.ConfiguredGenericParams[gpd.ParamIndex];
-				}
+				var fieldDeclaring = FillGeneric(field.Declaring, typeSpec.ConfiguredGenericParams);
+				//AddTypeIfGeneric(fieldDeclaring);
 
 				var simpleTypeSpec = GetApplication(fieldDeclaring);
 				var fieldTypeRef = _typesList[simpleTypeSpec];

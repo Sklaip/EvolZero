@@ -6,7 +6,8 @@ using System.Text;
 
 namespace EvolZero.Parsing.Models
 {
-	public record TypeDeclaring(string TypeName, QualifierWorkpiece[] Qualifiers, string[] Modifiers);
+	public record TypeDeclaring(string TypeName, QualifierWorkpiece[] Qualifiers, string[] Modifiers,
+		TypeDeclaring[] ConfiguredGenericParams);
 
     public record FuncSignature(string Name, TypeDeclaring ReturnType, List<(TypeDeclaring Type, string Name)>? Arguments, 
 		string[] modifiers, AccessModifier Access, List<LifetimeDecl>? Lifetimes, PositionInSources Pos = default);

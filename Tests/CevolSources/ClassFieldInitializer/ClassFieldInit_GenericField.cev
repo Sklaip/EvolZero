@@ -1,0 +1,42 @@
+namespace Program;
+
+extern infargs int printf(ref byte ptr);
+
+class Box<T>
+{
+	public int Tag = 0;
+
+	public ctor(int tag)
+	{
+		Tag = tag;
+	}
+}
+
+class Holder
+{
+	public refo Box<int> Data = new Box<int>(7);
+
+	public ctor()
+	{
+	}
+}
+
+class GenericHolder<T>
+{
+	public refo Box<T> Data = new Box<T>(13);
+
+	public ctor()
+	{
+	}
+}
+
+int main()
+{
+	refo Holder h = new Holder();
+	printf(ref "%d\n", h.Data.Tag);
+
+	refo GenericHolder<int> gh = new GenericHolder<int>();
+	printf(ref "%d\n", gh.Data.Tag);
+
+	return 0;
+}
