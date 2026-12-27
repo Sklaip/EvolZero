@@ -253,6 +253,8 @@ namespace EvolZero.Core
 
 		public void BuildSigantures(ICodeGenerator codeGenerator)
 		{
+			ExpandGenericParams();
+
 			foreach (var (type, typeRef) in _typesList.ToArray())
 			{
 				if ((typeRef is not TypeRefStub) || type.Type is GenericParamDesc) continue;
@@ -286,7 +288,6 @@ namespace EvolZero.Core
 						.Where(x => x.Item.Type is GenericParamDesc)
 						.Select(x => x.Index)
 						.ToArray();
-
 
 				if (paramsToReplaceIndexes.Length > 0)
 				{
@@ -446,6 +447,43 @@ namespace EvolZero.Core
 			}
 
 			return result;
+		}
+
+		private void ExpandGenericParams()
+		{
+			foreach ((GenericParamDesc param, HashSet<TypeSpec> implementations) in _genericParamsImplementations)
+			{
+				foreach (TypeSpec impl in implementations.ToArray())
+				{
+					TryExpandGenericParam(param, impl);
+				}
+			}
+		}
+
+		/// <summary>
+		/// 
+		/// </summary>
+		/// <param name="param">Дженерик параметр</param>
+		/// <param name="impl">Его реализация</param>
+		private void TryExpandGenericParam(GenericParamDesc param, TypeSpec impl)
+		{
+			// если реализация чистый тип, а не другой дженерик параметр, то выходим, ничего делать не нужно
+			if (impl.Type is not GenericParamDesc innerParam) return;
+
+			_genericParamsImplementations[param].Remove(impl);
+
+			// если реализация это другой дженерик параметр, то сначала вызываем развертку каждой его реализации (первый цикл)
+			// затем переносим все реализации этого другого дженерик параметра на переданный параметр (второй цикл)
+
+			foreach (TypeSpec innerImpl in _genericParamsImplementations[innerParam].ToArray())
+			{
+				TryExpandGenericParam(innerParam, innerImpl);
+			}
+			
+			foreach (TypeSpec innerImpl in _genericParamsImplementations[innerParam])
+			{
+				_genericParamsImplementations[param].Add(innerImpl);
+			}
 		}
 
 		private TypeApplication GetApplication(TypeSpec source)
