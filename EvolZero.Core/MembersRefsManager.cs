@@ -313,7 +313,15 @@ namespace EvolZero.Core
 							newConfiguredParams[newParamIndex] = new TypeSpec(newType.Type, oldType.Qualifiers, newType.ConfiguredGenericParams);
 						}
 
-						AddTypeIfGeneric(new TypeSpec(configuredParentType.Type, [], newConfiguredParams));
+						var typeSpec = new TypeSpec(configuredParentType.Type, [], newConfiguredParams);
+
+
+						if (!_typesList.ContainsKey(GetApplication(typeSpec)))
+						{
+							continue;
+						}
+
+						AddTypeIfGeneric(typeSpec);
 						CreateFuncSignature(sourceArgs, newConfiguredParams, blockDesc, newConfiguredParentType);
 					}
 				}
