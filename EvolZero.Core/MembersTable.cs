@@ -1,4 +1,6 @@
 ﻿using EvolZero.Core.MemebersModels;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace EvolZero.Core
 {
@@ -25,6 +27,45 @@ namespace EvolZero.Core
             foreach (var type in other.Types)
             {
                 Types[type.Key] = type.Value;
+            }
+        }
+
+        public void ComputeSimpleTypes()
+        {
+            foreach (var type in Types.Values)
+            {
+                type.IsSimple = IsSimple(type, new HashSet<TypeDesc>());
+            }
+        }
+
+        private static bool IsSimple(TypeDesc type, HashSet<TypeDesc> visiting)
+        {
+            if (type.IsBaseType) return true;
+            if (!visiting.Add(type)) return true; // защита от циклов по ref-полям
+
+            try
+            {
+                foreach (var field in type.Variables.Values)
+                {
+                    var declaring = field.Declaring;
+
+                    if (declaring.IsRef && declaring.IsOwner) return false;
+                    if (declaring.IsRef) continue;
+
+                    if (!IsSimple(declaring.Type, visiting)) return false;
+
+                    foreach (var genericParam in declaring.ConfiguredGenericParams)
+                    {
+                        if (genericParam.IsRef && genericParam.IsOwner) return false;
+                        if (!IsSimple(genericParam.Type, visiting)) return false;
+                    }
+                }
+
+                return true;
+            }
+            finally
+            {
+                visiting.Remove(type);
             }
         }
 

@@ -16,6 +16,13 @@ namespace EvolZero.Core.MemebersModels
 		public readonly List<GenericParamDesc> GenericParams;
 
 		public readonly bool IsBaseType = false;
+
+		/// <summary>
+		/// Простой тип: не содержит владеющих ссылок (refo) и встроенных не-Simple типов.
+		/// Вычисляется после построения таблицы типов через MembersTable.ComputeSimpleTypes().
+		/// </summary>
+		public bool IsSimple = false;
+
 		public bool HasGenericParams { get => GenericParams.Count > 0; }
 
 		public TypeDesc(string name, Dictionary<string, VariableDesc> variables, Dictionary<string, MethodDesc[]> functions, 
@@ -38,6 +45,7 @@ namespace EvolZero.Core.MemebersModels
 			Destructors = [];
 			GenericParams = [];
 			IsBaseType = true;
+			IsSimple = true;
 		}
 	}
 }

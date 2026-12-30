@@ -100,6 +100,8 @@ namespace EvolZero
                 globalMembersTable.Merge(currentTable);
             }
 
+            globalMembersTable.ComputeSimpleTypes();
+
             var finder = new MembersFinder(globalMembersTable);
             foreach (var unit in units)
             {
