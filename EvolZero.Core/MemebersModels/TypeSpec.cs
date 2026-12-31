@@ -14,6 +14,30 @@
 		public bool ArrayExists => Qualifiers.Any(x => x is ArrayQualifier);
 		public Qualifier? FisrtPhysicalQualifier => Qualifiers.FirstOrDefault(x => x.IsPhysical);
 
+		/// <summary>
+		/// Определяет по требованиям квалификаторов, требуется ли явная инициализация
+		/// значения этого типа (для массивов — инициализатор объекта).
+		/// </summary>
+		public bool RequiresInitialization()
+		{
+			foreach (var qualifier in Qualifiers)
+			{
+				switch (qualifier.InitializationRequirement)
+				{
+					case InitializationRequirement.Required:
+						return true;
+					case InitializationRequirement.NotRequired:
+						return false;
+					case InitializationRequirement.DependsOnNext:
+						break;
+				}
+			}
+
+			// Квалификаторы не наложили требование: базовые типы инициализации не требуют,
+			// встроенные значения не-базовых типов требуют.
+			return !Type.IsBaseType;
+		}
+
 		public TypeSpec()
 		{
 			throw new NotImplementedException();

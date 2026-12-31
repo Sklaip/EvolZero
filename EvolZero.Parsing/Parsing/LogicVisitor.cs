@@ -101,8 +101,7 @@ namespace EvolZero.Parsing
 
 			if (!_currentClassDestructorHandled)
 			{
-				_semanticAnalyzer.EnterToDestructor();
-				_semanticAnalyzer.ExitFromBlock();
+				_semanticAnalyzer.CreateImplicitDestructor();
 			}
 
 			_semanticAnalyzer.ExitFromBlock();
@@ -266,6 +265,8 @@ namespace EvolZero.Parsing
 
 				return _semanticAnalyzer.VariableAssing(varAccessing, value);
 			}
+
+			_semanticAnalyzer.LocalVariableCreatedAndNotAssigned(typeSpec);
 
 			_semanticAnalyzer.CurrentPosition = lastPos;
 

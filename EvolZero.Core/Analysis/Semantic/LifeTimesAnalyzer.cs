@@ -454,7 +454,8 @@ namespace EvolZero.Core.Analysis.Semantic
 			if (arrayGetting.VarData == null)
 				throw new NotImplementedException(); // такой хуйни быть не должно
 
-			var meta = new VarMeta(arrayGetting.VarData.Lifetime, false, arrayGetting.VarData.IsInitialized, false, arrayGetting.VarData);
+			// Ячейка массива изначально не инициализирована, даже если сам массив доступен.
+			var meta = new VarMeta(arrayGetting.VarData.Lifetime, false, false, false, arrayGetting.VarData);
 
 			return new ValueMeta()
 			{
@@ -644,7 +645,7 @@ namespace EvolZero.Core.Analysis.Semantic
 
 		protected override ValueMeta? CreateVar(VariableCreatingExpression expr)
 		{
-			var currentVar = new VarMeta(new Lifetime(_currentBlockNum), false, false, false)
+			var currentVar = new VarMeta(new Lifetime(_currentBlockNum), false, expr.IsInitialized, false)
 			{
 				Name = expr.Name,
 				DebugName = expr.Name
@@ -678,6 +679,11 @@ namespace EvolZero.Core.Analysis.Semantic
 						if (right == null || left == null) return null;
 
 						AssignHandler(left, right);
+
+						// Инициализатор объекта создаёт встроенную временную переменную (val),
+						// чьё содержимое целиком скопировано влево: разрушать её нельзя.
+						if (expr.RightExpression is ObjectInitializerExpression && right.VarData != null)
+							right.VarData.IsDestructed = true;
 
 						return left;
 					}
@@ -835,9 +841,11 @@ namespace EvolZero.Core.Analysis.Semantic
 			if (arrayGetting == null)
 				throw new NotImplementedException(); // такой хуйни быть не должно
 
+			if (arrayGetting.VarData != null)
+				arrayGetting.VarData.IsInitialized = true;
+
 			var currentLifetime = _transmissionsSequence.GetCurrent().Lifetime ?? new Lifetime(_currentBlockNum + 1);
 
-			int i = 0;
 			foreach (var childExpr in expr.Expressions)
 			{
 				var right = HandleExpression(childExpr);
@@ -854,8 +862,13 @@ namespace EvolZero.Core.Analysis.Semantic
 				};
 
 				AssignHandler(left, right);
+
+				// Вложенный val-инициализатор создаёт временный массив, содержимое которого
+				// скопировано в ячейку внешнего массива.
+				if (right.VarData != null && right.Expr.ResultTypeSpec.IsOwner
+					&& right.Expr.ResultTypeSpec.FisrtPhysicalQualifier is ArrayQualifier)
+					right.VarData.IsDestructed = true;
 			}
-			i++;
 
 			return arrayGetting;
 		}
@@ -1001,7 +1014,7 @@ namespace EvolZero.Core.Analysis.Semantic
 			return true;
 		}
 
-		private void ToDestructPointer(ValueMeta pointer, bool checkAliases)
+		private void ToDestructPointer(ValueMeta pointer, bool checkAliases, bool destructInlineValues = false)
 		{
 			if (pointer.VarData == null) throw new NotImplementedException(); // такой хуйни быть не должно
 
@@ -1011,7 +1024,10 @@ namespace EvolZero.Core.Analysis.Semantic
 				return;
 			}
 
-			if (!pointer.VarData.IsInitialized || pointer.VarData.IsDestructed || !IsOwning(pointer.Expr))
+			bool shouldDestruct = destructInlineValues
+				? ShouldDestruct(pointer.Expr)
+				: IsOwning(pointer.Expr);
+			if (!pointer.VarData.IsInitialized || pointer.VarData.IsDestructed || !shouldDestruct)
 				return;
 
 			var expr = _lifetimesConsumer.PointerLifetimeEnd(pointer.Expr);
@@ -1142,7 +1158,7 @@ namespace EvolZero.Core.Analysis.Semantic
 					if (HasLiveOwnedAliases(variable, destroyedOwners, excludedVar))
 						continue;
 
-					ToDestructPointer(variable, false);
+					ToDestructPointer(variable, false, destructInlineValues: true);
 
 					// Фиксируем владельца как уничтоженного, чтобы его алиасы перестали блокировать
 					// другие значения на следующих итерациях.
@@ -1411,6 +1427,29 @@ namespace EvolZero.Core.Analysis.Semantic
 		private bool IsOwning(Expression expr) => IsOwning(expr.ResultTypeSpec);
 
 		private bool IsOwning(TypeSpec typeSpec) => typeSpec.IsOwner;
+
+		/// <summary>
+		/// Проверка для финального разрушения значения при выходе из области:
+		/// помимо владеющих ссылок разрушаются владеющие встроенные массивы ссылок (refo[N] T)
+		/// и встроенные массивы не-базовых значений (T[N], own T[N][M]).
+		/// Заимствующие массивы (ref[N] T) не разрушают элементы.
+		/// </summary>
+		private bool ShouldDestruct(Expression expr)
+		{
+			var typeSpec = expr.ResultTypeSpec;
+			if (IsOwning(typeSpec)) return true;
+			if (typeSpec.Type.IsBaseType) return false;
+			if (typeSpec.FisrtPhysicalQualifier is not ArrayQualifier) return false;
+
+			// Пропускаем не-физические qualify (own) и размерности массива,
+			// чтобы проверить qualify элементов: владеющие (refo) или встроенные значения.
+			var qualifiers = typeSpec.Qualifiers;
+			int index = 0;
+			while (index < qualifiers.Length && !qualifiers[index].IsPhysical) index++;
+			while (index < qualifiers.Length && qualifiers[index] is ArrayQualifier) index++;
+
+			return index == qualifiers.Length || qualifiers[index] is OwnQualifier;
+		}
 
 		private bool IsBorrow(Expression expr) => IsBorrow(expr.ResultTypeSpec);
 		private bool IsBorrow(TypeSpec typeSpec) => !typeSpec.IsOwner;

@@ -1,0 +1,46 @@
+namespace Program;
+
+extern infargs int printf(ref byte ptr);
+
+// Leaf имеет явный деструктор и печатает свой Id.
+class Leaf
+{
+	public int Id;
+
+	public ctor(int id)
+	{
+		Id = id;
+	}
+
+	public dtor()
+	{
+		printf(ref "[dtor] Leaf(%d)\n", Id);
+	}
+}
+
+// Holder не является простым типом (владеет refo-полем) и не объявляет
+// деструктор явно: неявный деструктор разрушает Item и тем самым печатает
+// строку "[dtor] Leaf(id)" для каждого уничтоженного элемента.
+class Holder
+{
+	public refo Leaf Item;
+
+	public ctor(int id)
+	{
+		refo Item = new Leaf(id);
+	}
+}
+
+int main()
+{
+	// Ссылка на массив не-simple значений: владеющая ссылка на кучный массив ссылок.
+	refo refo[3] Holder arr = new refo[3] Holder
+	{
+		new Holder(1),
+		new Holder(2),
+		new Holder(3)
+	};
+
+	printf(ref "created\n");
+	return 0;
+}

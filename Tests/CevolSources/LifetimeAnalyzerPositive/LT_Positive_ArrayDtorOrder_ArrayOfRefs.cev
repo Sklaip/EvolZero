@@ -1,0 +1,52 @@
+namespace Program;
+
+extern infargs int printf(ref byte ptr);
+
+class Leaf
+{
+	public int Id;
+
+	public ctor(int id)
+	{
+		Id = id;
+	}
+
+	public dtor()
+	{
+		printf(ref "[dtor] Leaf(%d)\n", Id);
+	}
+}
+
+class Holder
+{
+	public refo Leaf Item;
+
+	public ctor(int id)
+	{
+		refo Item = new Leaf(id);
+	}
+}
+
+// Bag не является простым типом и не объявляет деструктор явно:
+// его неявный деструктор разрушает массив владеющих ссылок Items.
+class Bag
+{
+	public refo refo[3] Holder Items;
+
+	public ctor()
+	{
+		refo Items = new refo[3] Holder
+		{
+			new Holder(1),
+			new Holder(2),
+			new Holder(3)
+		};
+	}
+}
+
+int main()
+{
+	refo Bag bag = new Bag();
+	printf(ref "created\n");
+	return 0;
+}

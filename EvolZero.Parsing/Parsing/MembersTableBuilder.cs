@@ -317,7 +317,6 @@ namespace EvolZero.Parsing
 				}
 
 				if (currentClass.Ctors.Count == 0) currentClass.Ctors.Add(new ConstructorSignature(null, [], AccessModifier.Public, []));
-				if (currentClass.Dtors.Count == 0) currentClass.Dtors.Add(new DestructorSignature([], AccessModifier.Public));
 
 				MethodsAnalyze(currentClass.Functions, currentClassTypeDesc.Functions, currentClassTypeDesc);
 				ConstructorsAnalyze(currentClass.Ctors, currentClassTypeDesc);

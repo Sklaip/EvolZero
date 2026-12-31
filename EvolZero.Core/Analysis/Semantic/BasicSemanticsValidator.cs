@@ -420,6 +420,18 @@ namespace EvolZero.Core.Analysis.Semantic
 				return false;
 			}
 
+			return ValidateRequiredArrayInitializer(type, objInitializer, pos);
+		}
+
+		public bool ValidateRequiredArrayInitializer(TypeSpec type, Expression? objInitializer, PositionInSources pos)
+		{
+			if (type.IsArray && type.RequiresInitialization() && objInitializer == null)
+			{
+				_errorsBag.AddError(COMPILATION_LAYER, "CE0504",
+					$"Тип '{type}' требует явную инициализацию объекта.", pos);
+				return false;
+			}
+
 			return true;
 		}
 
@@ -473,6 +485,8 @@ namespace EvolZero.Core.Analysis.Semantic
 			for (int i = 0; i < expr.Expressions.Count; i++)
 			{
 				Expression childExpr = expr.Expressions[i];
+				if (childExpr is StubForErrorExpression) continue; // ошибка в дочернем выражении уже сообщена
+
 				if (!_typeAnalyzer.CheckTypeMatching(cellType, childExpr.ResultTypeSpec, out bool needCast))
 				{
 					_errorsBag.AddError(COMPILATION_LAYER, "CE0201",

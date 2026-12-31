@@ -1,0 +1,18 @@
+namespace Program;
+
+class Holder
+{
+	public int Id;
+
+	public ctor(int id)
+	{
+		Id = id;
+	}
+}
+
+int main()
+{
+	own refo[2][3] Holder arr;
+	refo arr[0][0] = refo new Holder(1);
+	return 0;
+}

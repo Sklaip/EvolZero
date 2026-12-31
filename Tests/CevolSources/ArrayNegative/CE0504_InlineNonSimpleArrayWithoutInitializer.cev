@@ -1,0 +1,11 @@
+namespace Program;
+
+class Holder
+{
+}
+
+int main()
+{
+	Holder[3] arr;
+	return 0;
+}

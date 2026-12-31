@@ -553,6 +553,91 @@ public sealed class LifetimeAnalyzerPositiveTests : IDisposable
 		}, TestAssertions.NormalizeLines(result.StandardOutput));
 	}
 
+	// --- Порядок вызова неявных деструкторов для массивов не-simple типов ---
+	// Элемент массива (Holder) не является простым типом и не объявляет dtor явно:
+	// его неявный деструктор разрушает поле refo Leaf, который печатает "[dtor] Leaf(id)".
+	// Порядок строк проверяет, что деструкторы элементов вызваны ровно по одному разу
+	// и в порядке возрастания индекса (для многомерного массива — по строкам).
+
+	[Fact]
+	public void ArrayDestructionOrder_RefToArray()
+	{
+		// Владеющая ссылка на кучный массив не-simple элементов (refo refo[3] Holder).
+		string exePath = _compiler.Compile("LifetimeAnalyzerPositive", ["LT_Positive_ArrayDtorOrder_RefToArray.cev"]);
+
+		TestAssertions.AssertOutputLines(exePath, _compiler.WorkDir, new[]
+		{
+			"created",
+			"[dtor] Leaf(1)",
+			"[dtor] Leaf(2)",
+			"[dtor] Leaf(3)",
+		});
+	}
+
+	[Fact]
+	public void ArrayDestructionOrder_PlainArray()
+	{
+		// Встроенный массив владеющих ссылок без внешней ссылки на массив (refo[3] Holder).
+		string exePath = _compiler.Compile("LifetimeAnalyzerPositive", ["LT_Positive_ArrayDtorOrder_PlainArray.cev"]);
+
+		TestAssertions.AssertOutputLines(exePath, _compiler.WorkDir, new[]
+		{
+			"created",
+			"[dtor] Leaf(1)",
+			"[dtor] Leaf(2)",
+			"[dtor] Leaf(3)",
+		});
+	}
+
+	[Fact]
+	public void ArrayDestructionOrder_MultidimensionalArray()
+	{
+		// Многомерный массив не-simple элементов (own refo[2][3] Holder).
+		string exePath = _compiler.Compile("LifetimeAnalyzerPositive", ["LT_Positive_ArrayDtorOrder_MultidimensionalArray.cev"]);
+
+		TestAssertions.AssertOutputLines(exePath, _compiler.WorkDir, new[]
+		{
+			"created",
+			"[dtor] Leaf(1)",
+			"[dtor] Leaf(2)",
+			"[dtor] Leaf(3)",
+			"[dtor] Leaf(4)",
+			"[dtor] Leaf(5)",
+			"[dtor] Leaf(6)",
+		});
+	}
+
+	[Fact]
+	public void ArrayDestructionOrder_ArrayOfRefsField()
+	{
+		// Массив ссылок как поле не-simple объекта: разрушается неявным деструктором Bag.
+		string exePath = _compiler.Compile("LifetimeAnalyzerPositive", ["LT_Positive_ArrayDtorOrder_ArrayOfRefs.cev"]);
+
+		TestAssertions.AssertOutputLines(exePath, _compiler.WorkDir, new[]
+		{
+			"created",
+			"[dtor] Leaf(1)",
+			"[dtor] Leaf(2)",
+			"[dtor] Leaf(3)",
+		});
+	}
+
+	[Fact]
+	public void ArrayDestructionOrder_RefToArrayOfRefs()
+	{
+		// Заимствующая ссылка на массив ссылок (ref refo[3] Holder) не разрушает элементы:
+		// деструкторы вызываются один раз владельцем массива.
+		string exePath = _compiler.Compile("LifetimeAnalyzerPositive", ["LT_Positive_ArrayDtorOrder_RefToArrayOfRefs.cev"]);
+
+		TestAssertions.AssertOutputLines(exePath, _compiler.WorkDir, new[]
+		{
+			"alias: 1",
+			"[dtor] Leaf(1)",
+			"[dtor] Leaf(2)",
+			"[dtor] Leaf(3)",
+		});
+	}
+
 	public void Dispose()
 	{
 		_compiler.Dispose();

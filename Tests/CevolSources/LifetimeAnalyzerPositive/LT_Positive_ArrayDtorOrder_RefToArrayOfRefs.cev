@@ -1,0 +1,44 @@
+namespace Program;
+
+extern infargs int printf(ref byte ptr);
+
+class Leaf
+{
+	public int Id;
+
+	public ctor(int id)
+	{
+		Id = id;
+	}
+
+	public dtor()
+	{
+		printf(ref "[dtor] Leaf(%d)\n", Id);
+	}
+}
+
+class Holder
+{
+	public refo Leaf Item;
+
+	public ctor(int id)
+	{
+		refo Item = new Leaf(id);
+	}
+}
+
+int main()
+{
+	// Ссылка на массив ссылок: заимствующий алиас r не должен разрушать элементы,
+	// их разрушает только владелец arr.
+	refo refo[3] Holder arr = new refo[3] Holder
+	{
+		new Holder(1),
+		new Holder(2),
+		new Holder(3)
+	};
+	ref refo[3] Holder r = ref arr;
+
+	printf(ref "alias: %d\n", r[0].Item.Id);
+	return 0;
+}

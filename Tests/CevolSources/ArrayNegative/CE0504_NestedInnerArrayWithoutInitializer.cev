@@ -1,0 +1,15 @@
+namespace Program;
+
+class Holder
+{
+}
+
+int main()
+{
+	refo refo[2][3] Holder arr = new refo[2][3] Holder
+	{
+		new refo[3] Holder,
+		new refo[3] Holder
+	};
+	return 0;
+}

@@ -3,6 +3,7 @@ using EvolZero.Core.LogicModels;
 using EvolZero.Core.LogicModels.Expressions;
 using EvolZero.Core.LogicModels.Statements;
 using EvolZero.Core.MemebersModels;
+using EvolZero.Core.Services;
 using System.Numerics;
 using System.Text;
 
@@ -220,6 +221,30 @@ namespace EvolZero.Core.Analysis
 			var classFields = currentClass?.TypeDesc.Variables.Values.Select(x => (x.Name, new Field(x, true))).ToDictionary();
 
 			_blocks.Push(new CodeBlock(statement, childs, variables, classFields, statement, currentClass, isUnsafe));
+		}
+
+		/// <summary>
+		/// Создаёт неявный деструктор для класса, если пользователь его не объявил.
+		/// Для простых типов (IsSimple) деструктор не нужен: у них нет DestructorDesc,
+		/// а память при удалении освобождается напрямую через free в LiftimesConsumer.
+		/// </summary>
+		public void CreateImplicitDestructor()
+		{
+			var currentClass = _blocks.Peek().CurrentClass;
+			if (currentClass == null) return;
+
+			var typeDesc = currentClass.TypeDesc;
+			if (typeDesc.Destructors.Count == 0)
+			{
+				if (typeDesc.IsSimple) return;
+
+				var dtorDesc = new DestructorDesc(AccessModifier.Public, typeDesc, new TypeSpec(_semanticsValidator.VoidType));
+				typeDesc.Destructors.Add(dtorDesc);
+				_refsManager.AddClassMember(dtorDesc, typeDesc);
+			}
+
+			EnterToDestructor();
+			ExitFromBlock();
 		}
 
 		public void EnterToIfBlock(Expression condition)
@@ -468,6 +493,11 @@ namespace EvolZero.Core.Analysis
 			return new CallMethodExpression(instanceGetter, realArgs, methodDesc, CurrentPosition);
 		}
 
+		public bool LocalVariableCreatedAndNotAssigned(TypeSpec type)
+		{
+			return _semanticsValidator.ValidateRequiredArrayInitializer(type, null, CurrentPosition);
+		}
+
 		public Expression CreateObject(TypeSpec type, Expression[]? args, Expression? objInitializer, bool inHeap)
 		{
 			_semanticsValidator.CheckInitializable(args, CurrentPosition);
@@ -477,7 +507,7 @@ namespace EvolZero.Core.Analysis
 				return new StubForErrorExpression(CurrentPosition);
 			}
 
-			if (type.QualifiersExists)
+			if (type.QualifiersExists && inHeap)
 			{
 				if (!_semanticsValidator.ValidateQualifiedTypeArguments(type, args, CurrentPosition))
 				{
@@ -502,6 +532,24 @@ namespace EvolZero.Core.Analysis
 				}
 
 				return res;
+			}
+
+			// val для массива возвращает own-значение (встроенный массив), а не ссылку.
+			if (type.QualifiersExists && type.IsArray)
+			{
+				if (!_semanticsValidator.ValidateQualifiedTypeArguments(type, args, CurrentPosition))
+				{
+					return new StubForErrorExpression(CurrentPosition);
+				}
+
+				if (objInitializer is not ObjectInitializerExpression objectInitializer)
+					return new StubForErrorExpression(CurrentPosition);
+
+				if (!_semanticsValidator.ValidateObjectInitializer(objectInitializer, type, CurrentPosition, out _, out _))
+					return new StubForErrorExpression(CurrentPosition);
+
+				var tempVar = CreateTempVar(new TypeSpec(type.Type, [Qualifier.Owner, .. type.Qualifiers], type.ConfiguredGenericParams));
+				return objectInitializer.RecreateToObject(tempVar, byRef: false);
 			}
 
 			if (!_semanticsValidator.ValidateConstructorArguments(args, CurrentPosition))
@@ -903,8 +951,11 @@ namespace EvolZero.Core.Analysis
 				return new StubForErrorExpression(CurrentPosition);
 			}
 
-			Expression res = new VariableCreatingExpression(name, declaring, false, CurrentPosition);
-			block.Variables[name] = new(declaring, !declaring.IsRef && declaring.Type.IsBaseType);
+			// Базовые типы и массивы базовых типов инициализируются при объявлении.
+			// Массивы не-base типов и массивы ссылок обязаны иметь инициализатор объекта.
+			bool isInitialized = !declaring.IsRef && declaring.Type.IsBaseType;
+			Expression res = new VariableCreatingExpression(name, declaring, isInitialized, CurrentPosition);
+			block.Variables[name] = new Var(declaring, isInitialized);
 
 			if (declaring.IsRef)
 			{

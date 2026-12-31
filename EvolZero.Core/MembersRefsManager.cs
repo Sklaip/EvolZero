@@ -45,6 +45,11 @@ namespace EvolZero.Core
             }
         }
 
+        public void AddClassMember(IFunctionalBlockDesc func, TypeDesc parentType)
+        {
+            AddClassMembers([func], parentType);
+        }
+
         private void AddClassMembers(IEnumerable<IFunctionalBlockDesc> functions, TypeDesc parentType)
         {
             foreach (var func in functions)
