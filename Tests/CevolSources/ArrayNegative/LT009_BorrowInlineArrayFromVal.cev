@@ -1,0 +1,22 @@
+namespace Program;
+
+class Holder
+{
+	public int Id;
+
+	public ctor(int id)
+	{
+		Id = id;
+	}
+}
+
+int main()
+{
+	refo[3] Holder arr = val refo[3] Holder
+	{
+		new Holder(1),
+		new Holder(2),
+		new Holder(3)
+	};
+	return 0;
+}

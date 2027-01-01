@@ -9,6 +9,7 @@ namespace EvolZero.Core.Analysis.Semantic
 	public class LifeTimesAnalyzer : SemanticTreeVisitor<ValueMeta?>
 	{
 		public const string LIFETIMES_LAYER = "LifeTimesAnalyzer";
+		private const string LT009_MESSAGE = "Анонимные владеющие значения (например, результат 'new' или 'val') можно присваивать только во владеющие (own) значения";
 
 		private int _currentBlockNum = -1; // -1 чтобы был 0, потому что при первом входе в HandleStatemetChilds будет инкремент
 		private Dictionary<string, VarMeta> _vars = new();
@@ -645,7 +646,7 @@ namespace EvolZero.Core.Analysis.Semantic
 
 		protected override ValueMeta? CreateVar(VariableCreatingExpression expr)
 		{
-			var currentVar = new VarMeta(new Lifetime(_currentBlockNum), false, expr.IsInitialized, false)
+			var currentVar = new VarMeta(new Lifetime(_currentBlockNum), false, expr.IsInitialized, expr.IsTemp)
 			{
 				Name = expr.Name,
 				DebugName = expr.Name
@@ -679,11 +680,6 @@ namespace EvolZero.Core.Analysis.Semantic
 						if (right == null || left == null) return null;
 
 						AssignHandler(left, right);
-
-						// Инициализатор объекта создаёт встроенную временную переменную (val),
-						// чьё содержимое целиком скопировано влево: разрушать её нельзя.
-						if (expr.RightExpression is ObjectInitializerExpression && right.VarData != null)
-							right.VarData.IsDestructed = true;
 
 						return left;
 					}
@@ -771,7 +767,7 @@ namespace EvolZero.Core.Analysis.Semantic
 
 				if (IsBorrow(_currentFunc.ReturnType) && returnedValue!.IsAnonymous && IsOwning(returnedExpr))
 				{
-					AddLifetimeError("LT009", "Анонимные ссылки (например, результат 'new') можно присваивать только во владеющие (refo) ссылки", returnedExpr.Pos);
+					AddLifetimeError("LT009", LT009_MESSAGE, returnedExpr.Pos);
 					return null;
 				}
 
@@ -861,10 +857,13 @@ namespace EvolZero.Core.Analysis.Semantic
 					VarData = new VarMeta(currentLifetime, false, false, false, arrayGetting.VarData)
 				};
 
-				AssignHandler(left, right);
+				// Элементы инициализатора val конструируют части владеющего целого в его
+				// собственной памяти, а не присваиваются в заимствованную переменную,
+				// поэтому LT009 на вложенные val-массивы не распространяется.
+				AssignHandler(left, right, allowAnonymousOwnerInInitializer: true);
 
 				// Вложенный val-инициализатор создаёт временный массив, содержимое которого
-				// скопировано в ячейку внешнего массива.
+				// скопировано в ячейку внешнего массива; разрушать его отдельно нельзя.
 				if (right.VarData != null && right.Expr.ResultTypeSpec.IsOwner
 					&& right.Expr.ResultTypeSpec.FisrtPhysicalQualifier is ArrayQualifier)
 					right.VarData.IsDestructed = true;
@@ -873,7 +872,7 @@ namespace EvolZero.Core.Analysis.Semantic
 			return arrayGetting;
 		}
 
-		private void AssignHandler(ValueMeta target, ValueMeta value)
+		private void AssignHandler(ValueMeta target, ValueMeta value, bool allowAnonymousOwnerInInitializer = false)
 		{
 			if (!NeedCheck(target.Expr) || !NeedCheck(value.Expr)) return;
 
@@ -915,7 +914,7 @@ namespace EvolZero.Core.Analysis.Semantic
 			}
 			else
 			{
-				AssignBorrowRef(target, value);
+				AssignBorrowRef(target, value, allowAnonymousOwnerInInitializer);
 			}
 
 			target.VarData.IsInitialized = true;
@@ -936,7 +935,7 @@ namespace EvolZero.Core.Analysis.Semantic
 
 			if (IsBorrow(argument) && value.IsAnonymous && IsOwning(value.Expr))
 			{
-				AddLifetimeError("LT009", "Анонимные ссылки (например, результат 'new') можно присваивать только во владеющие (refo) ссылки", value.Expr.Pos);
+				AddLifetimeError("LT009", LT009_MESSAGE, value.Expr.Pos);
 				return;
 			}
 
@@ -970,11 +969,11 @@ namespace EvolZero.Core.Analysis.Semantic
 			}
 		}
 
-		private void AssignBorrowRef(ValueMeta target, ValueMeta value)
+		private void AssignBorrowRef(ValueMeta target, ValueMeta value, bool allowAnonymousOwnerInInitializer = false)
 		{
-			if ((value.IsAnonymous && IsOwning(value.Expr)))
+			if (!allowAnonymousOwnerInInitializer && value.IsAnonymous && IsOwning(value.Expr))
 			{
-				AddLifetimeError("LT009", "Анонимные ссылки (например, результат 'new') можно присваивать только во владеющие (refo) ссылки", value.Expr.Pos);
+				AddLifetimeError("LT009", LT009_MESSAGE, value.Expr.Pos);
 				return;
 			}
 
@@ -982,7 +981,11 @@ namespace EvolZero.Core.Analysis.Semantic
 			if (targVar == null)
 				throw new NotImplementedException(); // такой хуйни быть не должно
 
-			value.VarData!.SetAliase(targVar);
+			// Встроенное значение, сконструированное на месте (например, val Holder(1)),
+			// не имеет собственной VarMeta и не создаёт алиасов.
+			if (value.VarData == null) return;
+
+			value.VarData.SetAliase(targVar);
 
 			if (!targVar.Lifetime.LifetimeNumEquals(Lifetime.ForThis()) &&
 				!targVar.Lifetime.LifetimeNumEquals(Lifetime.ForGlobal()) &&
@@ -1014,7 +1017,7 @@ namespace EvolZero.Core.Analysis.Semantic
 			return true;
 		}
 
-		private void ToDestructPointer(ValueMeta pointer, bool checkAliases, bool destructInlineValues = false)
+		private void ToDestructPointer(ValueMeta pointer, bool checkAliases)
 		{
 			if (pointer.VarData == null) throw new NotImplementedException(); // такой хуйни быть не должно
 
@@ -1024,10 +1027,7 @@ namespace EvolZero.Core.Analysis.Semantic
 				return;
 			}
 
-			bool shouldDestruct = destructInlineValues
-				? ShouldDestruct(pointer.Expr)
-				: IsOwning(pointer.Expr);
-			if (!pointer.VarData.IsInitialized || pointer.VarData.IsDestructed || !shouldDestruct)
+			if (!pointer.VarData.IsInitialized || pointer.VarData.IsDestructed || !IsOwning(pointer.Expr))
 				return;
 
 			var expr = _lifetimesConsumer.PointerLifetimeEnd(pointer.Expr);
@@ -1158,7 +1158,7 @@ namespace EvolZero.Core.Analysis.Semantic
 					if (HasLiveOwnedAliases(variable, destroyedOwners, excludedVar))
 						continue;
 
-					ToDestructPointer(variable, false, destructInlineValues: true);
+					ToDestructPointer(variable, false);
 
 					// Фиксируем владельца как уничтоженного, чтобы его алиасы перестали блокировать
 					// другие значения на следующих итерациях.
@@ -1427,29 +1427,6 @@ namespace EvolZero.Core.Analysis.Semantic
 		private bool IsOwning(Expression expr) => IsOwning(expr.ResultTypeSpec);
 
 		private bool IsOwning(TypeSpec typeSpec) => typeSpec.IsOwner;
-
-		/// <summary>
-		/// Проверка для финального разрушения значения при выходе из области:
-		/// помимо владеющих ссылок разрушаются владеющие встроенные массивы ссылок (refo[N] T)
-		/// и встроенные массивы не-базовых значений (T[N], own T[N][M]).
-		/// Заимствующие массивы (ref[N] T) не разрушают элементы.
-		/// </summary>
-		private bool ShouldDestruct(Expression expr)
-		{
-			var typeSpec = expr.ResultTypeSpec;
-			if (IsOwning(typeSpec)) return true;
-			if (typeSpec.Type.IsBaseType) return false;
-			if (typeSpec.FisrtPhysicalQualifier is not ArrayQualifier) return false;
-
-			// Пропускаем не-физические qualify (own) и размерности массива,
-			// чтобы проверить qualify элементов: владеющие (refo) или встроенные значения.
-			var qualifiers = typeSpec.Qualifiers;
-			int index = 0;
-			while (index < qualifiers.Length && !qualifiers[index].IsPhysical) index++;
-			while (index < qualifiers.Length && qualifiers[index] is ArrayQualifier) index++;
-
-			return index == qualifiers.Length || qualifiers[index] is OwnQualifier;
-		}
 
 		private bool IsBorrow(Expression expr) => IsBorrow(expr.ResultTypeSpec);
 		private bool IsBorrow(TypeSpec typeSpec) => !typeSpec.IsOwner;

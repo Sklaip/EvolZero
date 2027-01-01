@@ -35,7 +35,7 @@ int main()
 {
 	// Встроенный массив ссылок без внешней ссылки, полностью инициализирован
 	// через инициализатор объекта.
-	refo[3] Holder arr = val refo[3] Holder
+	own refo[3] Holder arr = val refo[3] Holder
 	{
 		new Holder(1),
 		new Holder(2),

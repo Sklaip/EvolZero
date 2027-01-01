@@ -4,7 +4,8 @@ namespace Tests;
 
 /// <summary>
 /// Негативные тесты массивов: массивы, требующие инициализации объекта
-/// (не-base элементы или ссылочные элементы), должны отвергаться без инициализатора.
+/// (не-base элементы или ссылочные элементы), должны отвергаться без инициализатора;
+/// владеющее значение val нельзя присваивать в заимствованный массив.
 /// </summary>
 public sealed class ArrayNegativeTests : IDisposable
 {
@@ -59,6 +60,22 @@ public sealed class ArrayNegativeTests : IDisposable
 		TestAssertions.AssertCompilationFails(
 			_compiler, "ArrayNegative", "CE0502_WrongInitializerSize.cev",
 			new ExpectedDiagnostic("CE0502", 9));
+	}
+
+	[Fact]
+	public void BorrowInlineArrayFromVal_FailsWithLT009()
+	{
+		TestAssertions.AssertCompilationFails(
+			_compiler, "ArrayNegative", "LT009_BorrowInlineArrayFromVal.cev",
+			new ExpectedDiagnostic("LT009", 15));
+	}
+
+	[Fact]
+	public void BorrowInlineNonSimpleArrayFromVal_FailsWithLT009()
+	{
+		TestAssertions.AssertCompilationFails(
+			_compiler, "ArrayNegative", "LT009_BorrowInlineNonSimpleArrayFromVal.cev",
+			new ExpectedDiagnostic("LT009", 15));
 	}
 
 	public void Dispose()
